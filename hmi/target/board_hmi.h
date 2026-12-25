@@ -41,9 +41,19 @@
 
 /* 1 = chip select is active high, 0 = active low (some LCD modules).
  * Wrong value: the display stays empty or shows the halves mixed up. */
+#ifndef SIM_PROTEUS
 #define LCD_CS_ACTIVE_HIGH 1
+#else /* The LCD part in Proteus uses low = selected. Empty picture: try 1 */
+#define LCD_CS_ACTIVE_HIGH 0
+#endif
 
 /* 1 = exchange the left and right half of the picture, if they appear swapped. */
 #define LCD_SWAP_HALVES 0
+
+/* ---- Proteus simulation only (Keil target "Proteus", STM32F103R6) ----
+ * Proteus has no STM32F103VB, and the R6 has no port E and only three pins of port D:
+ *   LCD D7..D0   PB8..PB15 instead of PD0..PD7 (PB8 = D7 ... PB15 = D0)
+ *   BT1 YES PC0, BT2 UP PC1, BT4 START PC2, BT5 STOP PC3 instead of port E
+ * All other pins are the same. See simulation/proteus/README.md. */
 
 #endif

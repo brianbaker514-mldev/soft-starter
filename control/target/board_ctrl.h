@@ -79,4 +79,11 @@
  * shorted SCR or an open motor lead before a start. */
 #define BOARD_SIG_BLOCKING_LEVEL 0
 
+/* ---- Proteus simulation only (Keil target "Proteus", STM32F103R6) ----
+ * Proteus has no STM32F103VB, and the R6 has no port E. Only the three gate pins move.
+ * All other pins are the same. See simulation/proteus/README.md.
+ *   Dri_A PA11 (TIM1_CH4)   Dri_B PB15 (TIM1_CH3N)   Dri_C PB14 (TIM1_CH2N)
+ * NEVER program a Proteus build into the real board: its safety lock is open and the
+ * example motor data are marked as confirmed. */
+
 #endif

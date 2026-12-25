@@ -18,6 +18,17 @@
  * program out of this area. Do not enlarge the program area (IROM1) over it. */
 #define NVM_ADDR 0x0801F000u /* last 4 KB of 128 KB; excluded from the program area */
 
+/* Pins of the gates A, B, C. The second set is only for the simulation (SIM_PROTEUS). */
+#ifndef SIM_PROTEUS
+#define GATE_PORTS {GPIOE, GPIOE, GPIOE}
+#define GATE_PINS {14, 12, 10}
+#define GATE_REMAP AFIO_MAPR_TIM1_REMAP_FULLREMAP
+#else
+#define GATE_PORTS {GPIOA, GPIOB, GPIOB}
+#define GATE_PINS {11, 15, 14}
+#define GATE_REMAP 0u
+#endif
+
 static ctrl_app_t app;
 static bus_uart_t bus;
 static proto_parser_t parser;
@@ -95,18 +106,19 @@ static void gate_out(int phase, int on)
  * PIN CHECK: the gate pins are PE14, PE12, PE10. They cannot be moved freely: only pins
  * with a TIM1 output work here (full remap: CH1 PE9, CH1N PE8, CH2 PE11, CH2N PE10,
  * CH3 PE13, CH3N PE12, CH4 PE14). When changing one, change pins[] here, the
- * CCER/CR2 bits below, and gate_out(). */
+ * CCER/CR2 bits below, and gate_out(). GATE_PORTS and GATE_PINS are at the top of this file. */
 static void gate_init(void)
 {
-    const unsigned pins[3] = {14, 12, 10};
+    GPIO_TypeDef *const ports[3] = GATE_PORTS; /* defined at the top of this file */
+    const unsigned pins[3] = GATE_PINS;
     int i;
     for (i = 0; i < 3; i++) { /* defined idle level before the timer takes over */
-        GPIOE->BSRR = BOARD_GATE_ACTIVE_HIGH ? 1uL << (pins[i] + 16u) : 1uL << pins[i];
-        bsp_pin(GPIOE, pins[i], PIN_OUT_50M);
+        ports[i]->BSRR = BOARD_GATE_ACTIVE_HIGH ? 1uL << (pins[i] + 16u) : 1uL << pins[i];
+        bsp_pin(ports[i], pins[i], PIN_OUT_50M);
     }
     /* Full remap puts TIM1 on port E. JTAG is off, SWD stays on: program and debug
      * with the two-wire SWD connection (PA13, PA14) only. */
-    AFIO->MAPR = (AFIO->MAPR & ~(AFIO_MAPR_TIM1_REMAP | AFIO_MAPR_SWJ_CFG)) | AFIO_MAPR_TIM1_REMAP_FULLREMAP |
+    AFIO->MAPR = (AFIO->MAPR & ~(AFIO_MAPR_TIM1_REMAP | AFIO_MAPR_SWJ_CFG)) | GATE_REMAP |
                  AFIO_MAPR_SWJ_CFG_JTAGDISABLE;
 #if BOARD_GATE_CARRIER_HZ
     /* Pulse train: period = 72 MHz / carrier, on-time = duty percent of it */
@@ -134,7 +146,7 @@ static void gate_init(void)
     /* <<< PROPOSED 2 */
     TIM1->EGR = TIM_EGR_UG;
     TIM1->CR1 = TIM_CR1_CEN;
-    for (i = 0; i < 3; i++) bsp_pin(GPIOE, pins[i], PIN_AF_50M);
+    for (i = 0; i < 3; i++) bsp_pin(ports[i], pins[i], PIN_AF_50M);
 }
 
 /* ---- priority 0 -------------------------------------------------------------- */
@@ -294,6 +306,7 @@ static void timebase_init(void)
 
 /* ---- configuration flash ------------------------------------------------------ */
 
+#ifndef SIM_PROTEUS
 static int flash_wait(void)
 {
     uint32_t bad;
@@ -339,6 +352,42 @@ static int flash_write(uint32_t off, uint16_t v)
 }
 
 static const nvm_dev_t nvm = {(const uint8_t *)NVM_ADDR, flash_erase, flash_write};
+#else
+/* Simulation: the settings are kept in RAM and are lost when the simulation stops */
+static uint8_t sim_mem[NVM_PAGES * NVM_PAGE_SIZE];
+static int flash_erase(uint32_t page)
+{
+    memset(sim_mem + page * NVM_PAGE_SIZE, 0xFF, NVM_PAGE_SIZE);
+    return 0;
+}
+static int flash_write(uint32_t off, uint16_t v)
+{
+    sim_mem[off] = (uint8_t)v;
+    sim_mem[off + 1u] = (uint8_t)(v >> 8);
+    return 0;
+}
+static const nvm_dev_t nvm = {sim_mem, flash_erase, flash_write};
+
+/* Simulation: example settings, marked as confirmed, so that START works without entering
+ * every parameter by hand. This code does not exist in the program for the real board. */
+static void sim_preset(void)
+{
+    uint8_t reply[PROTO_MAX_FRAME];
+    proto_frame_t f;
+    memset(&f, 0, sizeof f);
+    app.cfg.value[P_RAMP_TIME] = 20; /* 2.0 s: the simulation runs slower than real time */
+    app.cfg.set_mask = 0xFFFFFFFFu;
+    app.state = ST_INHIBITED; /* parameters are accepted only in this state */
+    f.dst = NODE_CTRL;
+    f.src = NODE_HMI;
+    f.type = MSG_PARAM_SET;
+    f.len = 7;
+    f.payload[0] = P_RESTART_DELAY;
+    f.payload[1] = 5; /* s */
+    (void)ctrl_rx(&app, &f, 0, reply);
+    app.state = ST_INIT;
+}
+#endif
 
 /* ---- main ---------------------------------------------------------------------- */
 
@@ -377,7 +426,13 @@ int main(void)
     bus_init(&bus, USART1, 72000000u, GPIOA, 9, 1);
     proto_parser_init(&parser);
     ps_init(&sync_st);
+#ifdef SIM_PROTEUS
+    memset(sim_mem, 0xFF, sizeof sim_mem);
     ctrl_init(&app, &nvm, cause, 0);
+    sim_preset();
+#else
+    ctrl_init(&app, &nvm, cause, 0);
+#endif
 
     /* Lower number = more urgent. Do not give anything a priority equal to or above
      * the firing interrupts: a delay there shifts the firing angle. */

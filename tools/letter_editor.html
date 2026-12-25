@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LCD letter editor</title>
+<style>
+:root{--bg:#f4f5f3;--panel:#fff;--ink:#1d2320;--soft:#5b655f;--line:#d3d8d4;--accent:#146b4a;--accent-ink:#fff;--lcd:#c9d84b;--dot:#1c2a10;--grid:#b4c23f;--bad:#b3261e;--mark:#e6f2ec}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+header{padding:18px 24px 6px;max-width:1240px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 10px}
+p{margin:0 0 10px;color:var(--soft)}
+main{max-width:1240px;margin:auto;padding:8px 24px 40px;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:16px;align-items:start}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.full{grid-column:1/-1}
+button,.file{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover,.file:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:3px solid #7fc4a5;outline-offset:1px}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:default}
+input[type=text],textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-width:0}
+textarea,.mono{font-family:Consolas,monospace;font-size:13px}
+textarea{width:100%;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+canvas{display:block;border-radius:4px;touch-action:none}
+#grid{cursor:crosshair;max-width:100%}
+#chars{display:flex;flex-wrap:wrap;gap:4px;max-height:236px;overflow:auto;padding:2px}
+#chars button{padding:3px;line-height:0;border-color:transparent;background:var(--lcd)}
+#chars button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+#chars button.new{box-shadow:0 0 0 2px var(--accent)}
+#status{min-height:22px;color:var(--soft)}
+#status.bad{color:var(--bad)}
+.scroll{overflow:auto;max-height:420px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{position:sticky;top:0;background:var(--panel);font-weight:600;z-index:1}
+td input{width:100%;min-width:150px}
+tr.changed td{background:var(--mark)}
+.bad{color:var(--bad)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+label.inline{display:inline-flex;gap:6px;align-items:center}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);padding:8px 12px 32px}header{padding:14px 12px 4px}}
+</style>
+</head>
+<body>
+<header>
+<h1>LCD letter editor</h1>
+<p>Draw or change a character of the soft starter display. Works offline. Your files are read only; the result is saved as new files.</p>
+</header>
+<main>
+<section class="full">
+<h2>1. Open the project files</h2>
+<div class="row">
+<label class="file">Open ui_assets.c and ui_assets.h<input id="files" type="file" multiple accept=".c,.h" hidden></label>
+<span>Both are in the folder <span class="mono">hmi\core</span>. Select them together (Ctrl + click). You can also draw without files and copy the hex code.</span>
+</div>
+<div id="status" role="status">No files open.</div>
+</section>
+
+<section>
+<h2>2. Draw</h2>
+<div class="row">
+<label class="inline">Character <input id="char" type="text" maxlength="2" size="3" value="泵"></label>
+<span class="mono" id="code"></span>
+<button id="font" title="Uses a font of this PC as a first draft. Correct it by hand.">Draft from PC font</button>
+</div>
+<canvas id="grid" width="408" height="408" tabindex="0" aria-label="Drawing area. Click or drag to set dots. Arrow keys move the cursor, space changes a dot."></canvas>
+<p style="margin-top:8px">Click = dot on or off. Drag = draw. Keep the last column and the last row empty, so that characters do not touch.</p>
+<div class="row">
+<button data-op="left">← Left</button><button data-op="right">Right →</button><button data-op="up">↑ Up</button><button data-op="down">↓ Down</button>
+<button data-op="clear">Clear</button><button data-op="undo">Undo</button>
+</div>
+</section>
+
+<section>
+<h2>3. Hex code</h2>
+<p>One number per column, from left to right. The top dot counts 1, the next 2, 4, 8 … You can also paste a line here to see it as a picture.</p>
+<textarea id="hex" rows="3" spellcheck="false" aria-label="Hex code"></textarea>
+<div class="row" style="margin-top:8px">
+<button id="copy">Copy hex</button>
+<button id="put" class="main" disabled>Put character into the project</button>
+</div>
+<div id="where" class="mono" style="margin-bottom:12px"></div>
+<h2>Characters in the project</h2>
+<p id="count">Open the files to see them. Click one to change it.</p>
+<div id="chars"></div>
+</section>
+
+<section class="full">
+<h2>4. Texts and preview</h2>
+<div class="row">
+<label class="inline">Search <input id="find" type="text" placeholder="name or text"></label>
+<label class="inline"><input id="only" type="checkbox"> only texts with a problem</label>
+</div>
+<canvas id="lcd" width="512" height="256" style="max-width:100%;margin-bottom:10px" aria-label="Display preview"></canvas>
+<div class="scroll"><table><thead><tr><th>Name in the program</th><th>Text on the display</th><th class="num">Width</th><th>Check</th></tr></thead><tbody id="texts"><tr><td colspan="4">Open the files first.</td></tr></tbody></table></div>
+</section>
+
+<section class="full">
+<h2>5. Save</h2>
+<div class="row">
+<button id="saveC" class="main" disabled>Save ui_assets.c</button><button id="saveH" class="main" disabled>Save ui_assets.h</button>
+<span>Always save <b>both</b>. Copy them from the Downloads folder into <span class="mono">hmi\core</span> and replace the old files. If the browser named one <span class="mono">ui_assets (1).c</span>, rename it first. Then build <span class="mono">fsd_hmi</span> in Keil and program the display CPU.</span>
+</div>
+</section>
+</main>
+
+<script id="core">
+"use strict";
+// ---- file format of hmi/core/ui_assets.c and .h (also used by the automatic test) ----
+const H = 12;
+function parseCodes(s) {
+  const out = [];
+  const re = /0x([0-9a-f]+)|'(\\?.)'|(\d+)/gi;
+  let m;
+  while ((m = re.exec(s))) out.push(m[1] ? parseInt(m[1], 16) : m[2] ? m[2].slice(-1).charCodeAt(0) : parseInt(m[3], 10));
+  return out;
+}
+const hex = (v, n) => "0x" + v.toString(16).toUpperCase().padStart(n, "0");
+const glyphLine = g => "{" + g.map(v => hex(v, 3)).join(", ") + "}";
+const widthOf = t => [...t].reduce((w, c) => w + (c.charCodeAt(0) > 0x7f ? 12 : 6), 0);
+
+function parseProject(c, h) {
+  const p = { c, h, eol: c.includes("\r\n") ? "\r\n" : "\n", wide: new Map(), ascii: [], texts: [] };
+  const count = /#define UI_WIDE_COUNT (\d+)u/.exec(h);
+  const codes = /g_wide_code\[UI_WIDE_COUNT\] = \{([^}]*)\};/.exec(c);
+  const glyphs = /g_wide_glyph\[UI_WIDE_COUNT\]\[12\] = \{([\s\S]*?)\n\};/.exec(c);
+  const ascii = /g_ascii_glyph\[95\]\[6\] = \{([\s\S]*?)\n\};/.exec(c);
+  if (!count || !codes || !glyphs || !ascii) throw new Error("These are not the files ui_assets.c and ui_assets.h of this project.");
+  const rows = b => (b.match(/\{[^{}]*\}/g) || []).map(parseCodes);
+  const k = parseCodes(codes[1]), g = rows(glyphs[1]);
+  p.ascii = rows(ascii[1]);
+  if (k.length !== g.length || k.length !== +count[1])
+    throw new Error(`The numbers do not agree: UI_WIDE_COUNT ${count[1]}, ${k.length} codes, ${g.length} pictures. Correct the files first.`);
+  if (p.ascii.length !== 95 || g.some(x => x.length !== 12)) throw new Error("A picture does not have the right number of columns.");
+  k.forEach((x, i) => { if (i && x <= k[i - 1]) throw new Error(`The codes are not in ascending order at ${hex(x, 4)}.`); p.wide.set(x, g[i]); });
+  const names = [...(/typedef enum \{([\s\S]*?)\} str_id_t;/.exec(h) || ["", ""])[1].matchAll(/\b(S_\w+)/g)].map(m => m[1]);
+  for (const m of c.matchAll(/static const uint16_t (s_\w+)\[\] = \{([^}]*)\};/g)) {
+    const v = parseCodes(m[2]);
+    if (v[v.length - 1] !== 0) throw new Error(`The text ${m[1]} does not end with 0.`);
+    const t = String.fromCharCode(...v.slice(0, -1));
+    p.texts.push({ id: m[1], name: names.find(n => n.toLowerCase() === m[1]) || m[1], text: t, old: t });
+  }
+  p.before = new Set(p.wide.keys());
+  return p;
+}
+
+function writeProject(p) {
+  const keys = [...p.wide.keys()].sort((a, b) => a - b), nl = p.eol;
+  const block = (s, re, body) => { if (!re.test(s)) throw new Error("Format changed"); return s.replace(re, (m, a, b) => a + body + b); };
+  let c = p.c;
+  c = block(c, /(g_wide_code\[UI_WIDE_COUNT\] = \{)[^}]*(\};)/, keys.map(k => hex(k, 4)).join(", "));
+  c = block(c, /(g_wide_glyph\[UI_WIDE_COUNT\]\[12\] = \{\r?\n)[\s\S]*?(\r?\n\};)/, keys.map(k => "    " + glyphLine(p.wide.get(k)) + ",").join(nl));
+  c = block(c, /(g_ascii_glyph\[95\]\[6\] = \{\r?\n)[\s\S]*?(\r?\n\};)/, p.ascii.map(g => "    " + glyphLine(g) + ",").join(nl));
+  for (const t of p.texts) if (t.text !== t.old)
+    c = block(c, new RegExp("(static const uint16_t " + t.id + "\\[\\] = \\{)[^}]*(\\};)"), [...t.text].map(x => hex(x.charCodeAt(0), 4) + ", ").join("") + "0");
+  const h = p.h.replace(/#define UI_WIDE_COUNT \d+u/, `#define UI_WIDE_COUNT ${keys.length}u`);
+  parseProject(c, h); // the result must be readable again
+  return { c, h };
+}
+const usable = ch => { const c = ch.charCodeAt(0); return ch.length === 1 && (c >= 0x20 && c < 0x7f || c >= 0xa0 && !(c >= 0xd800 && c < 0xe000)); };
+const missing = (p, t) => [...new Set([...t].filter(c => !usable(c) || c.charCodeAt(0) > 0x7f && !p.wide.has(c.charCodeAt(0))))];
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const CELL = 34;
+let prj = null, dots = new Array(12).fill(0), undo = [], cur = [0, 0], shown = null;
+const ch = () => [...$("char").value][0] || "", cols = () => ch() && ch().charCodeAt(0) < 0x7f ? 6 : 12;
+const say = (t, bad) => { $("status").textContent = t; $("status").className = bad ? "bad" : ""; };
+const keep = () => { undo.push(dots.slice()); if (undo.length > 100) undo.shift(); };
+
+function draw() {
+  const g = $("grid").getContext("2d"), n = cols();
+  g.fillStyle = css("--bg"); g.fillRect(0, 0, 408, 408);
+  for (let x = 0; x < 12; x++) for (let y = 0; y < H; y++) {
+    if (x >= n) continue;
+    g.fillStyle = dots[x] >> y & 1 ? css("--dot") : css("--lcd"); g.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+  }
+  if (document.activeElement === $("grid")) { g.strokeStyle = "#d1461f"; g.lineWidth = 3; g.strokeRect(cur[0] * CELL + 3, cur[1] * CELL + 3, CELL - 6, CELL - 6); }
+  if (document.activeElement !== $("hex")) $("hex").value = glyphLine(dots.slice(0, n)) + ",";
+  const c = ch(), k = c ? c.charCodeAt(0) : 0;
+  $("code").textContent = c && usable(c) ? "code " + hex(k, 4) : "not usable";
+  $("put").disabled = !prj || !c || !usable(c);
+  $("where").textContent = "";
+  if (prj && c && usable(c)) {
+    if (k < 0x7f) $("where").textContent = `Changes the letter "${c}" everywhere on the display.`;
+    else if (prj.wide.has(k)) $("where").textContent = `${c} is in the project. "Put" replaces its picture.`;
+    else { const b = [...prj.wide.keys()].sort((a, b) => a - b).filter(x => x < k).pop(); $("where").textContent = `${c} is new. It will be inserted after ${b ? String.fromCharCode(b) + " " + hex(b, 4) : "the start"}.`; }
+  }
+}
+function picture(k) { return k < 0x7f ? prj && prj.ascii[k - 0x20] : prj && prj.wide.get(k); }
+function paint(g, k, x, y, s, special) {
+  const w = k < 0x7f ? 6 : 12, p = special || picture(k);
+  if (p) for (let i = 0; i < w; i++) for (let j = 0; j < H; j++) if (p[i] >> j & 1) g.fillRect(x + i * s, y + j * s, s, s);
+  if (!p) { g.save(); g.fillStyle = css("--bad"); g.fillRect(x, y, w * s - s, H * s - s); g.restore(); }
+  return x + w * s;
+}
+function chars() {
+  const box = $("chars"); box.textContent = "";
+  if (!prj) return;
+  const list = [...prj.ascii.keys()].map(i => i + 0x20).filter(k => k > 0x20).concat([...prj.wide.keys()].sort((a, b) => a - b));
+  $("count").textContent = `${prj.wide.size} Chinese characters and 94 letters, digits and signs. Click one to change it.`;
+  for (const k of list) {
+    const b = document.createElement("button"), c = document.createElement("canvas"), w = k < 0x7f ? 6 : 12;
+    c.width = w * 2; c.height = 24; const g = c.getContext("2d"); g.fillStyle = css("--dot"); paint(g, k, 0, 0, 2);
+    b.title = String.fromCharCode(k) + "  " + hex(k, 4); b.setAttribute("aria-label", b.title); b.append(c);
+    b.setAttribute("aria-pressed", ch() === String.fromCharCode(k)); if (k > 0x7f && !prj.before.has(k)) b.className = "new";
+    b.onclick = () => { $("char").value = String.fromCharCode(k); keep(); load(k); chars(); };
+    box.append(b);
+  }
+}
+function load(k) { const p = picture(k); dots = new Array(12).fill(0); if (p) p.forEach((v, i) => dots[i] = v); draw(); }
+function lcd() {
+  const g = $("lcd").getContext("2d"), S = 4; g.fillStyle = css("--lcd"); g.fillRect(0, 0, 512, 256); g.fillStyle = css("--dot");
+  if (!shown) return;
+  let x = 0; for (const c of shown.text) x = paint(g, c.charCodeAt(0), x, 4 * S, S);
+  g.fillRect(0, 20 * S, 512, 13 * S); g.fillStyle = css("--lcd");
+  x = Math.floor((128 - widthOf(shown.text)) / 2) * S; for (const c of shown.text) x = paint(g, c.charCodeAt(0), x, 20 * S, S);
+}
+function check(t) {
+  const m = missing(prj, t.text), w = widthOf(t.text);
+  return m.length ? "missing: " + m.join(" ") : w > 128 ? "too wide, limit 128" : !t.text ? "empty" : "";
+}
+function texts() {
+  const b = $("texts"); if (!prj) return; b.textContent = "";
+  const f = $("find").value.toLowerCase();
+  for (const t of prj.texts) {
+    if (f && !t.name.toLowerCase().includes(f) && !t.text.toLowerCase().includes(f)) continue;
+    if ($("only").checked && !check(t)) continue;
+    const r = b.insertRow(), i = document.createElement("input"), w = r.insertCell(), e = r.insertCell(); i.type = "text"; i.value = t.text; i.setAttribute("aria-label", t.name);
+    const n = r.insertCell(0); n.textContent = t.name; n.className = "mono"; r.insertCell(1).append(i); w.className = "num"; e.className = "bad";
+    const upd = () => {
+      r.className = t.text !== t.old ? "changed" : ""; w.textContent = widthOf(t.text) + " / 128"; e.textContent = check(t);
+      const m = missing(prj, t.text).filter(usable);
+      if (m.length) { const d = document.createElement("button"); d.textContent = "Draw " + m[0]; d.style.marginLeft = "8px"; d.onclick = () => { $("char").value = m[0]; keep(); draft(); $("grid").scrollIntoView({ block: "center" }); }; e.append(d); }
+    };
+    i.oninput = () => { t.text = i.value; shown = t; upd(); lcd(); }; i.onfocus = () => { shown = t; lcd(); }; upd();
+  }
+}
+function all() { draw(); chars(); texts(); lcd(); $("saveC").disabled = $("saveH").disabled = !prj; }
+function draft() { // first draft from a font of this PC: 12 dots high, then black/white
+  const c = ch(); if (!c) return;
+  const k = document.createElement("canvas"), n = cols(); k.width = k.height = 12; const g = k.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, 12, 12); g.fillStyle = "#000";
+  g.textBaseline = "alphabetic"; g.font = `12px SimSun, NSimSun, "Microsoft YaHei", monospace`; // SimSun has hand-made dots at 12 px
+  g.fillText(c, 0, 10);
+  const d = g.getImageData(0, 0, 12, 12).data; dots = new Array(12).fill(0);
+  for (let x = 0; x < n; x++) for (let y = 0; y < 12; y++) if (d[(y * 12 + x) * 4] < 145) dots[x] |= 1 << y;
+  draw();
+}
+let pen = null;
+function at(e) { const r = $("grid").getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * 12), Math.floor((e.clientY - r.top) / r.height * 12)]; }
+function dot(x, y, v) { if (x < 0 || y < 0 || x >= cols() || y >= 12) return; dots[x] = v ? dots[x] | 1 << y : dots[x] & ~(1 << y); draw(); }
+$("grid").onpointerdown = e => { const [x, y] = at(e); if (x < 0 || x >= cols() || y < 0 || y > 11) return; keep(); pen = !(dots[x] >> y & 1); cur = [x, y]; dot(x, y, pen); $("grid").setPointerCapture(e.pointerId); };
+$("grid").onpointermove = e => { if (pen !== null) dot(...at(e), pen); };
+$("grid").onpointerup = $("grid").onpointercancel = () => { pen = null; };
+$("grid").onfocus = $("grid").onblur = draw;
+$("grid").onkeydown = e => {
+  const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (m) { cur = [Math.min(cols() - 1, Math.max(0, cur[0] + m[0])), Math.min(11, Math.max(0, cur[1] + m[1]))]; draw(); e.preventDefault(); }
+  if (e.key === " ") { keep(); dot(cur[0], cur[1], !(dots[cur[0]] >> cur[1] & 1)); e.preventDefault(); }
+};
+const ops = { left: () => dots.slice(1, cols()).concat(new Array(13 - cols()).fill(0)), right: () => [0].concat(dots.slice(0, cols() - 1), new Array(12 - cols()).fill(0)), up: () => dots.map(v => v >> 1), down: () => dots.map(v => v << 1 & 0xfff), clear: () => new Array(12).fill(0) };
+document.querySelectorAll("[data-op]").forEach(b => b.onclick = () => { const o = b.dataset.op; if (o === "undo") { if (undo.length) dots = undo.pop(); } else { keep(); dots = ops[o](); } draw(); });
+$("char").oninput = () => { const k = ch() ? ch().charCodeAt(0) : 0; if (prj && picture(k)) { keep(); load(k); } else draw(); chars(); };
+$("font").onclick = () => { keep(); draft(); };
+$("hex").oninput = () => { const v = parseCodes($("hex").value); if (v.length === cols() && v.every(x => x < 4096)) { keep(); dots = v.concat(new Array(12 - v.length).fill(0)); draw(); say("Hex code read."); } else say(`The hex code needs ${cols()} numbers from 0x000 to 0xFFF.`, true); };
+$("hex").onblur = draw;
+$("copy").onclick = async () => { $("hex").select(); try { await navigator.clipboard.writeText($("hex").value); } catch { document.execCommand("copy"); } say("Hex code copied."); };
+$("put").onclick = () => {
+  const k = ch().charCodeAt(0); if (k < 0x7f) prj.ascii[k - 0x20] = dots.slice(0, 6); else prj.wide.set(k, dots.slice());
+  all(); say(`${ch()} is in the project now. Save both files when you have finished.`);
+};
+$("find").oninput = $("only").onchange = texts;
+$("files").onchange = async e => {
+  const f = [...e.target.files], c = f.find(x => /\.c$/i.test(x.name)), h = f.find(x => /\.h$/i.test(x.name)); e.target.value = "";
+  if (!c || !h) return say("Select both files together: ui_assets.c and ui_assets.h.", true);
+  try { prj = parseProject(await c.text(), await h.text()); shown = prj.texts[0]; const k = ch() ? ch().charCodeAt(0) : 0; if (picture(k)) load(k); all(); say(`Open: ${prj.texts.length} texts, ${prj.wide.size} Chinese characters.`); } catch (x) { say(x.message, true); }
+};
+function save(which) {
+  const bad = prj.texts.filter(t => t.text !== t.old && check(t));
+  if (bad.length) return say(`Not saved. Correct this text first: ${bad[0].name} (${check(bad[0])}).`, true);
+  try {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([writeProject(prj)[which]], { type: "text/plain" })); a.download = "ui_assets." + which; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    say(`ui_assets.${which} is in your Downloads folder. Save the other file too, then copy both into hmi\\core.`);
+  } catch (x) { say(x.message, true); }
+}
+$("saveC").onclick = () => save("c"); $("saveH").onclick = () => save("h");
+draft(); lcd();
+</script>
+</body>
+</html>

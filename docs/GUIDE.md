@@ -84,6 +84,11 @@ Write the result on a print of the PDF. Do not go on with an open question about
 
 **Pass:** the status LED of each CPU blinks slowly, about once per second.
 
+### Optional: simulate first
+
+`simulation/` has files for MATLAB (motor start), LTspice (circuits) and Proteus (the program with display and buttons).
+See `simulation/README.md`. **Never program the Keil target Proteus into the board**: its safety lock is open.
+
 ## Stage 4 – Display, keys, inputs (12 V only)
 
 | # | Do | Must happen |
@@ -406,6 +411,61 @@ Read the code, find the cause, **then** reset with 确认. 条件不满足 means
 The device still has weak points that no test shows. `IMPROVEMENTS.md` lists them, with the parts, values and pins to change.
 The new circuits are drawn on pages 8 and 9 of `hardware/FSD_schematics.pdf`. Their code is already in the project, switched off
 with `//`: see Part 5 of `IMPROVEMENTS.md`.
+
+## Change characters and texts
+
+Use the program `tools/letter_editor.html`. Double-click it: it opens in Edge or Chrome and needs no Internet.
+All characters and texts of the display are in two files: `hmi/core/ui_assets.c` and `hmi/core/ui_assets.h`.
+**Copy both files to another folder first**, so that you can go back.
+
+### Open the project
+
+Click **Open ui_assets.c and ui_assets.h** and select **both** files together (hold Ctrl).
+
+### Change an existing character
+
+1. Click the character in the list, or type it into the field.
+2. Draw in the 12 × 12 grid: a click sets or clears a dot. The hex code changes at the same time.
+3. Click **Put character into the project**.
+
+### Add a new character
+
+1. Type the new character, for example 泵.
+2. Click **Draft from PC font** for a first picture and correct it by hand, or draw it yourself. Leave the last column on
+   the right and the last row at the bottom empty if possible, so that characters do not touch.
+3. Click **Put character into the project**. The program finds the right place in the file by itself.
+
+A new character is only visible if a text uses it.
+
+### Change a text
+
+1. Find the text in the table and type the new one.
+2. Red means: too wide, or a character is missing. The button **Draw …** opens the missing one.
+   The display is 128 dots wide: a Chinese character needs 12, a letter or digit 6.
+3. Check the line in the LCD preview.
+
+### Save, compile, program
+
+1. Click **Save ui_assets.c** and **Save ui_assets.h**. They go to the download folder. If the browser names one `ui_assets (1).c`, rename it to `ui_assets.c`.
+2. Copy both files to `hmi/core/` and replace the old ones.
+3. Open `keil/fsd_hmi`, press F7 and program **only the display CPU**. The other two CPUs do not change.
+4. Check the changed screens with the 12 V supply only.
+
+### Without the program
+
+A character is 12 numbers, one for each column from left to right. In each number bit 0 (value 1) is the **top** dot and
+bit 11 (0x800) the bottom dot. For a new Chinese character do all three steps:
+
+1. In `ui_assets.h` increase `UI_WIDE_COUNT` by 1.
+2. In `g_wide_code` insert its Unicode number (泵 = 0x6CF5). The list **must stay sorted**, otherwise characters are not found.
+3. In `g_wide_glyph` insert the 12 numbers at the **same position**.
+
+### Good to know
+
+- `tools/gen_ui_assets.py` writes both files new from `tools/ui_strings.txt` and removes your drawings. After using the letter
+  editor do not run it.
+- An additional text on a screen (not a changed one) also needs program code in `hmi/core/ui.c`.
+- Exchanging the texts of START and STOP or of a fault does not change the function, only the display. A wrong fault text is dangerous.
 
 ## Questions
 

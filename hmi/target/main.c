@@ -44,7 +44,11 @@ static void lcd_write(uint8_t v)
     /* PIN CHECK: data bus on PD0..PD7 in reversed order (PD0 = D7 ... PD7 = D0).
      * If your board has PD0 = D0, use "r = v" instead. */
     uint32_t r = __RBIT(v) >> 24; /* D7 is on PD0 */
+#ifndef SIM_PROTEUS
     GPIOD->BSRR = r | ((~r & 0xFFu) << 16);
+#else
+    GPIOB->BSRR = (r << 8) | ((~r & 0xFFu) << 24); /* PB8 = D7 ... PB15 = D0 */
+#endif
     bsp_delay_us(1);
     E_HI();
     bsp_delay_us(1);
@@ -56,7 +60,11 @@ static void lcd_init(void)
 {
     unsigned i;
     /* PIN CHECK: all LCD pins become outputs: PD0..PD7, PB5..PB7, PC10, PC11 */
+#ifndef SIM_PROTEUS
     for (i = 0; i < 8u; i++) bsp_pin(GPIOD, i, PIN_OUT_2M);
+#else
+    for (i = 8; i < 16u; i++) bsp_pin(GPIOB, i, PIN_OUT_2M);
+#endif
     for (i = 5; i < 8u; i++) bsp_pin(GPIOB, i, PIN_OUT_2M);
     bsp_pin(GPIOC, 10, PIN_OUT_2M);
     bsp_pin(GPIOC, 11, PIN_OUT_2M);
@@ -97,11 +105,18 @@ static void lcd_flush_step(void)
 static void key_pins(void)
 {
     /* 4.7 k pull-ups are fitted; the internal ones guard against a broken joint */
+#ifndef SIM_PROTEUS
     static const uint8_t e[4] = {15, 13, 11, 9};
+#endif
     unsigned i;
     for (i = 0; i < 4u; i++) {
+#ifndef SIM_PROTEUS
         GPIOE->BSRR = 1u << e[i];
         bsp_pin(GPIOE, e[i], PIN_IN_PULL);
+#else
+        GPIOC->BSRR = 1u << i;
+        bsp_pin(GPIOC, i, PIN_IN_PULL);
+#endif
     }
     GPIOA->BSRR = (1u << 5) | (1u << 7);
     bsp_pin(GPIOA, 5, PIN_IN_PULL);
@@ -145,6 +160,10 @@ static uint8_t key_raw(void)
 {
     uint32_t e = ~GPIOE->IDR, a = ~GPIOA->IDR;
     uint8_t k = 0;
+#ifdef SIM_PROTEUS /* PC0 YES, PC1 UP, PC2 START, PC3 STOP */
+    uint32_t c = ~GPIOC->IDR;
+    e = ((c & 1u) << 15) | ((c & 2u) << 10) | ((c & 4u) << 11) | ((c & 8u) << 6);
+#endif
     if (e & (1u << 15)) k |= KEY_OK;    /* BT1 YES   PE15 */
     if (e & (1u << 11)) k |= KEY_UP;    /* BT2 UP    PE11 */
     if (a & (1u << 5)) k |= KEY_DOWN;   /* BT3 DOWN  PA5  */

@@ -31,7 +31,7 @@ One-time setup on the development PC:
 Then for each board:
 
 1. Open `keil/fsd_control`, `keil/fsd_measure` or `keil/fsd_hmi` and the `.uvprojx` in it.
-2. Choose Debug or Release and press F7. ARM Compiler 5 is required; it is part of the
+2. Choose Debug or Release (not Proteus) and press F7. ARM Compiler 5 is required; it is part of the
    standard MDK 5.28 installation. The HEX file is written to `Objects/`.
 3. For download: Options for Target > Debug, select your debug probe (for example ST-Link
    Debugger) and set the port to SW. JTAG is switched off by the firmware.
@@ -50,8 +50,19 @@ Optional checks without Keil, not needed for development (Python with `pip insta
     python tools/crosscheck/emulate.py   # gate timer check on an emulated CPU
     python tools/crosscheck/proposed.py  # the same for the code that is switched off with //
 
-After changing LCD text in `tools/ui_strings.txt` run `tools/gen_ui_assets.py`; after
-adding source files run `tools/gen_keil.py`.
+    python tools/crosscheck/emulate_proteus.py  # the three programs of the Proteus target together
+
+After adding source files run `tools/gen_keil.py`.
+
+## Characters and texts of the display
+
+Open `tools/letter_editor.html` with a double-click: draw a character, get the hex code, put it into the project. It works
+offline in Edge or Chrome. Steps: `docs/GUIDE.md`, "Change characters and texts".
+
+## Simulation
+
+`simulation/` has files for MATLAB, LTspice and Proteus; start with `simulation/README.md`. The Keil target **Proteus** is
+only for the simulation: **never program it into the real board**.
 
 ## Schematics
 

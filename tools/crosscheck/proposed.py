@@ -47,7 +47,7 @@ def variant(name, which):
         shutil.copytree(ROOT / x, d / x, ignore=shutil.ignore_patterns("__pycache__"))
     for f in FILES:
         (d / f).write_text(activate((ROOT / f).read_text("utf-8"), which), "utf-8")
-    r = subprocess.run([sys.executable, str(d / "tools/crosscheck/build.py"), *(CPU.get(min(which), ["measure"]) if len(which) == 1 else [])], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, str(d / "tools/crosscheck/build.py"), *(CPU.get(min(which), ["measure"]) if len(which) == 1 else ["control", "measure", "hmi"])], capture_output=True, text=True)
     t = r.stdout + r.stderr
     return name, r.returncode == 0 and "warning: unused" not in t and "error:" not in t, t
 

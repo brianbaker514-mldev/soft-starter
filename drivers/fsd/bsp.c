@@ -26,7 +26,9 @@ int bsp_clock_init(void)
     if (!(RCC->CR & RCC_CR_PLLRDY)) return 0;
     RCC->CFGR |= RCC_CFGR_SW_PLL;
     while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {}
+#ifndef SIM_PROTEUS
     RCC->CR |= RCC_CR_CSSON; /* a later crystal failure raises NMI */
+#endif
     SystemCoreClock = 72000000u;
     return 1;
 }
@@ -49,21 +51,29 @@ void bsp_pin(GPIO_TypeDef *port, unsigned pin, unsigned mode)
 
 void bsp_watchdog_start(void)
 {
+#ifndef SIM_PROTEUS /* a slow simulation must not reset the CPU */
     IWDG->KR = 0x5555u;
     IWDG->PR = 2u;    /* 40 kHz / 16 */
     IWDG->RLR = 1000u; /* 400 ms nominal, 270..530 ms over the LSI tolerance */
     IWDG->KR = 0xAAAAu;
     IWDG->KR = 0xCCCCu;
+#endif
 }
 
 void bsp_watchdog_feed(void) { IWDG->KR = 0xAAAAu; }
 
 void bsp_delay_us(uint32_t us)
 {
+#ifdef SIM_PROTEUS
+    /* Proteus may not have the DWT cycle counter: simple loop, 8 cycles or more per step */
+    volatile uint32_t k = us * (SystemCoreClock / 8000000u);
+    while (k) k--;
+#else
     /* DWT cycle counter */
     uint32_t t0, n = us * (SystemCoreClock / 1000000u);
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
     t0 = DWT->CYCCNT;
     while ((uint32_t)(DWT->CYCCNT - t0) < n) {}
+#endif
 }

@@ -16,7 +16,11 @@ static volatile uint16_t adc_buf[SCANS][CH_COUNT];
 static volatile uint32_t g_ms;
 
 void SysTick_Handler(void) { g_ms++; }
+#ifndef SIM_PROTEUS
 void USART3_IRQHandler(void) { bus_irq(&bus); }
+#else
+void USART1_IRQHandler(void) { bus_irq(&bus); }
+#endif
 void NMI_Handler(void)
 {
     RCC->CIR |= RCC_CIR_CSSC;
@@ -98,10 +102,10 @@ static int adc_service(void)
 /* Digital input: 1 = active. The inputs are optocoupled, so active = pin LOW. */
 static int di_active(GPIO_TypeDef *port, unsigned pin) { return !((port->IDR >> pin) & 1u); }
 
-/* PIN CHECK: all relays are on port D, and pin LOW = relay energised. If your driver
+/* PIN CHECK: all relays are on port D (RELAY_PORT), and pin LOW = relay energised. If your driver
  * stage needs a HIGH pin, exchange the two values after the "?". Writing
  * 1 << (pin + 16) to BSRR sets the pin low, 1 << pin sets it high. */
-static void relay(unsigned pin, int on) { GPIOD->BSRR = on ? 1uL << (pin + 16u) : 1uL << pin; }
+static void relay(unsigned pin, int on) { RELAY_PORT->BSRR = on ? 1uL << (pin + 16u) : 1uL << pin; }
 
 /* >>> PROPOSED 6: heatsink temperature sensor, part 1 of 3.
  * NTC 10 kOhm (B 3950) from PC4 (pin 33) to GND, 10 kOhm from PC4 to 3.3 V.
@@ -156,7 +160,7 @@ int main(void)
     for (i = 0; i < 4u; i++) {
         /* SAFETY: set the "relay off" level first, then make the pin an output: no click at power-up */
         relay(relays[i], 0);
-        bsp_pin(GPIOD, relays[i], PIN_OUT_2M);
+        bsp_pin(RELAY_PORT, relays[i], PIN_OUT_2M);
     }
     (void)bsp_reset_cause();
     if (!bsp_clock_init()) {
@@ -174,12 +178,13 @@ int main(void)
     /* <<< PROPOSED 7 */
     bsp_pin(GPIOA, 8, PIN_OUT_2M);
     /* PIN CHECK: LED on PE2 (also at the end of the main loop) */
-    bsp_pin(GPIOE, 2, PIN_OUT_2M); /* LED */
+    bsp_pin(LED_PORT, LED_PIN, PIN_OUT_2M);
     /* >>> PROPOSED 2: hardware trip, Main CPU part 1 of 2. PB12 (pin 51), low until everything is healthy */
 //    GPIOB->BSRR = 1uL << 28;
 //    bsp_pin(GPIOB, 12, PIN_OUT_2M);
     /* <<< PROPOSED 2 */
 
+#ifndef SIM_PROTEUS
     RCC->APB1ENR |= RCC_APB1ENR_USART3EN;
     /* PIN CHECK: bus TX = PC10, RX = PC11. USART3 can only be on PB10/PB11 (no remap),
      * PC10/PC11 (partial remap, used here) or PD8/PD9 (full remap; PD8 is taken by the
@@ -193,6 +198,15 @@ int main(void)
     proto_parser_init(&parser);
     NVIC_SetPriority(USART3_IRQn, 5);
     NVIC_EnableIRQ(USART3_IRQn);
+#else /* the STM32F103R6 in Proteus has no USART3: USART1 on PA9 and PA10 */
+    RCC->APB2ENR |= RCC_APB2ENR_USART1EN;
+    GPIOA->BSRR = 1u << 10;
+    bsp_pin(GPIOA, 10, PIN_IN_PULL);
+    bus_init(&bus, USART1, 72000000u, GPIOA, 9, 1);
+    proto_parser_init(&parser);
+    NVIC_SetPriority(USART1_IRQn, 5);
+    NVIC_EnableIRQ(USART1_IRQn);
+#endif
     meas_init(&app);
     adc_init();
     /* >>> PROPOSED 6: heatsink temperature sensor, part 2 of 3 */
@@ -273,8 +287,7 @@ int main(void)
         relay(DO2_PIN, app.out.ramp_done);
         relay(DO3_PIN, app.out.fault);
         relay(FAN_PIN, app.out.fan);
-        /* LED on PE2. 1uL << 18 clears pin 2. */
-        GPIOE->BSRR = (now & 512u) ? 1u << 2 : 1uL << 18;
+        LED_PORT->BSRR = (now & 512u) ? 1uL << LED_PIN : 1uL << (LED_PIN + 16);
         bsp_watchdog_feed();
     }
 }

@@ -93,5 +93,38 @@
 #define DO2_PIN 2  /* PD2  "start complete" signal. NOT a bypass contactor command */
 #define DO3_PIN 4  /* PD4  fault signal */
 #define FAN_PIN 10 /* PD10 heatsink fan */
+#define RELAY_PORT GPIOD
+#define LED_PORT GPIOE /* PE2 */
+#define LED_PIN 2
+
+/* ---- Proteus simulation only (Keil target "Proteus", STM32F103R6) ----
+ * Proteus has no STM32F103VB. The R6 has no port E, only three pins of port D and no USART3,
+ * so these pins move. The analog inputs stay the same. See simulation/proteus/README.md.
+ * NEVER program a Proteus build into the real board: its safety lock is open. */
+#ifdef SIM_PROTEUS
+#undef DI1_PORT
+#undef DI1_PIN
+#undef TEMP_PORT
+#undef TEMP_PIN
+#undef DO1_PIN
+#undef DO2_PIN
+#undef DO3_PIN
+#undef FAN_PIN
+#undef RELAY_PORT
+#undef LED_PORT
+#undef LED_PIN
+#define DI1_PORT GPIOC /* PC7 */
+#define DI1_PIN 7
+#define TEMP_PORT GPIOC /* PC9 */
+#define TEMP_PIN 9
+#define RELAY_PORT GPIOB
+#define DO1_PIN 12 /* PB12 */
+#define DO2_PIN 13 /* PB13 */
+#define DO3_PIN 14 /* PB14 */
+#define FAN_PIN 15 /* PB15 */
+#define LED_PORT GPIOB /* PB5 */
+#define LED_PIN 5
+/* bus: USART1, TX = PA9, RX = PA10 instead of PC10 and PC11 */
+#endif
 
 #endif
