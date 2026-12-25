@@ -20,7 +20,7 @@ button:hover,.file:hover{border-color:var(--accent)}
 button:focus-visible,input:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:3px solid #7fc4a5;outline-offset:1px}
 button.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 button:disabled{opacity:.45;cursor:default}
-input[type=text],textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-width:0}
+input[type=text],input[type=number],textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-width:0}
 textarea,.mono{font-family:Consolas,monospace;font-size:13px}
 textarea{width:100%;resize:vertical}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
@@ -64,8 +64,17 @@ label.inline{display:inline-flex;gap:6px;align-items:center}
 <div class="row">
 <label class="inline">Character <input id="char" type="text" maxlength="2" size="3" value="泵"></label>
 <span class="mono" id="code"></span>
-<button id="font" title="Uses a font of this PC as a first draft. Correct it by hand.">Draft from PC font</button>
 </div>
+<div class="row">
+<label class="inline">Font <input id="fname" type="text" list="fonts" size="16" value="SimSun" title="Choose from the list or type the name of any font on this PC"></label>
+<datalist id="fonts"><option value="SimSun"><option value="SimHei"><option value="Microsoft YaHei"><option value="KaiTi"><option value="FangSong"><option value="DengXian"><option value="Arial"><option value="Consolas"><option value="Courier New"></datalist>
+<label class="file">Font file…<input id="ffile" type="file" accept=".ttf,.otf,.ttc,.woff,.woff2" hidden></label>
+<label class="inline">Size <input id="fsize" type="number" min="7" max="16" value="12"></label>
+<label class="inline"><input id="fbold" type="checkbox"> bold</label>
+<label class="inline">Thin <input id="fdark" type="range" min="30" max="235" value="145" aria-label="Thickness of the lines"> thick</label>
+<button id="font" title="Draws the character with this font. Correct it by hand.">Draft from font</button>
+</div>
+<div id="fnote" class="bad" role="status"></div>
 <canvas id="grid" width="408" height="408" tabindex="0" aria-label="Drawing area. Click or drag to set dots. Arrow keys move the cursor, space changes a dot."></canvas>
 <p style="margin-top:8px">Click = dot on or off. Drag = draw. Keep the last column and the last row empty, so that characters do not touch.</p>
 <div class="row">
@@ -243,11 +252,16 @@ function texts() {
 function all() { draw(); chars(); texts(); lcd(); $("saveC").disabled = $("saveH").disabled = !prj; }
 function draft() { // first draft from a font of this PC: 12 dots high, then black/white
   const c = ch(); if (!c) return;
-  const k = document.createElement("canvas"), n = cols(); k.width = k.height = 12; const g = k.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, 12, 12); g.fillStyle = "#000";
-  g.textBaseline = "alphabetic"; g.font = `12px SimSun, NSimSun, "Microsoft YaHei", monospace`; // SimSun has hand-made dots at 12 px
-  g.fillText(c, 0, 10);
+  const name = $("fname").value.trim().replace(/["\\]/g, "") || "SimSun", size = +$("fsize").value, limit = +$("fdark").value;
+  const k = document.createElement("canvas"), n = cols(); k.width = k.height = 12; const g = k.getContext("2d", { willReadFrequently: true });
+  g.font = `40px "${name}", serif`; const w1 = g.measureText("mWi01").width; g.font = `40px "${name}", monospace`;
+  const found = w1 === g.measureText("mWi01").width; // same width with two different replacements = the font itself was used
+  $("fnote").textContent = found ? "" : `The font "${name}" is not on this PC. Another font was used.`;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, 12, 12); g.fillStyle = "#000"; g.textBaseline = "alphabetic";
+  g.font = `${$("fbold").checked ? "bold " : ""}${size}px "${name}", SimSun, "Microsoft YaHei", monospace`;
+  g.fillText(c, Math.round((n - g.measureText(c).width) / 2), Math.round(6 + size / 3));
   const d = g.getImageData(0, 0, 12, 12).data; dots = new Array(12).fill(0);
-  for (let x = 0; x < n; x++) for (let y = 0; y < 12; y++) if (d[(y * 12 + x) * 4] < 145) dots[x] |= 1 << y;
+  for (let x = 0; x < n; x++) for (let y = 0; y < 12; y++) if (d[(y * 12 + x) * 4] < limit) dots[x] |= 1 << y;
   draw();
 }
 let pen = null;
@@ -266,6 +280,14 @@ const ops = { left: () => dots.slice(1, cols()).concat(new Array(13 - cols()).fi
 document.querySelectorAll("[data-op]").forEach(b => b.onclick = () => { const o = b.dataset.op; if (o === "undo") { if (undo.length) dots = undo.pop(); } else { keep(); dots = ops[o](); } draw(); });
 $("char").oninput = () => { const k = ch() ? ch().charCodeAt(0) : 0; if (prj && picture(k)) { keep(); load(k); } else draw(); chars(); };
 $("font").onclick = () => { keep(); draft(); };
+for (const id of ["fname", "fsize", "fbold", "fdark"]) $(id).onchange = $("font").onclick; // a new setting draws again; Undo brings the old picture back
+$("ffile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const name = f.name.replace(/\.[^.]*$/, "").replace(/["\\]/g, "");
+  try { const x = new FontFace(JSON.stringify(name), await f.arrayBuffer()); await x.load(); document.fonts.add(x); $("fname").value = name; $("font").onclick(); }
+  catch { $("fnote").textContent = `${f.name} cannot be read as a font.`; }
+  e.target.value = "";
+};
 $("hex").oninput = () => { const v = parseCodes($("hex").value); if (v.length === cols() && v.every(x => x < 4096)) { keep(); dots = v.concat(new Array(12 - v.length).fill(0)); draw(); say("Hex code read."); } else say(`The hex code needs ${cols()} numbers from 0x000 to 0xFFF.`, true); };
 $("hex").onblur = draw;
 $("copy").onclick = async () => { $("hex").select(); try { await navigator.clipboard.writeText($("hex").value); } catch { document.execCommand("copy"); } say("Hex code copied."); };

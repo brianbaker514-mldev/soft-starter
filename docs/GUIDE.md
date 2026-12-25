@@ -431,7 +431,12 @@ Click **Open ui_assets.c and ui_assets.h** and select **both** files together (h
 ### Add a new character
 
 1. Type the new character, for example 泵.
-2. Click **Draft from PC font** for a first picture and correct it by hand, or draw it yourself. Leave the last column on
+2. For a first picture choose a font and click **Draft from font**, then correct it by hand. Or draw it yourself.
+   - **Font:** choose from the list, or type the name of any font on the PC. **Font file…** opens a `.ttf` or `.otf` file.
+   - **Size** and **Thin – thick** change the picture at once. **Undo** brings the old one back.
+   - SimSun at size 12 is the clearest: it has special pictures for this size. Other fonts need more correction.
+
+   Leave the last column on
    the right and the last row at the bottom empty if possible, so that characters do not touch.
 3. Click **Put character into the project**. The program finds the right place in the file by itself.
 
