@@ -28,10 +28,14 @@ oscilloscope, a differential probe, a current clamp, a 12 V supply with current 
 
 ## Stage 1 – Prepare the laptop
 
-1. Copy the whole project folder to a short path, for example `C:\fsd`.
+1. On a PC with Internet: open the GitHub page, **Code > Download ZIP** (about 50 MB). Move the ZIP to the
+   offline laptop, for example on a USB stick. Extract **all** of it (do not open files inside the ZIP) and
+   move the folder to a short path, for example `C:\fsd`. Nothing else has to be downloaded; only Keil
+   itself must already be installed.
 2. If Keil does not know the STM32F103VB, double-click `keil\pack\Keil.STM32F1xx_DFP.2.3.0.pack`.
-   The pack is **not** in the Git repository. If you downloaded the project from GitHub, copy it from the
-   original folder or get it from the Keil website while you have Internet access.
+   If the pack does not install, check the file: `certutil -hashfile Keil.STM32F1xx_DFP.2.3.0.pack SHA256` must give
+   `4acd9559ba647c8e3b7d9f5705aecba8a4059a26065d14f524bc0bbbdd73f50b`.
+   Another result means that it was damaged while copying.
 3. Open each project in `keil\` and press **F7**.
 
 **Pass:** `0 Error(s)` for `fsd_control`, `fsd_measure` and `fsd_hmi`.

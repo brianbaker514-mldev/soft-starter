@@ -6,5 +6,3 @@ keil/*/Listings/
 # host build
 build/
 __pycache__/
-# vendor device pack, 48 MB: keep it in the folder, not in the repository
-*.pack

@@ -22,9 +22,11 @@ are in this folder; no HAL or other library is used.
 
 One-time setup on the development PC:
 
+0. From GitHub: **Code > Download ZIP** (about 50 MB). The ZIP contains everything, also the
+   device pack. Move it to the offline PC and extract **all** of it.
 1. Copy the whole folder to a short path without spaces or special characters, for
    example `C:\fsd`.
-2. (The pack is not in the Git repository, see `docs/GUIDE.md`, stage 1.) Close µVision and double-click `keil/pack/Keil.STM32F1xx_DFP.2.3.0.pack`. This is
+2. Close µVision and double-click `keil/pack/Keil.STM32F1xx_DFP.2.3.0.pack`. This is
    Keil's original device pack. It tells µVision about the STM32F103VB and contains the
    flash programming algorithm. It installs offline.
 
