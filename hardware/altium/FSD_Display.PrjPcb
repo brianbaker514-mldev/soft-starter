@@ -1,0 +1,12 @@
+[Design]
+Version=1.0
+HierarchyMode=0
+OutputPath=
+
+[Document1]
+DocumentPath=Display.SchDoc
+AnnotationEnabled=1
+AnnotateStartValue=1
+DoLibraryUpdate=1
+DoDatabaseUpdate=1
+

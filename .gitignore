@@ -1,0 +1,10 @@
+# Keil outputs
+keil/*/Objects/
+keil/*/Listings/
+*.uvguix.*
+*.uvoptx
+# host build
+build/
+__pycache__/
+# vendor device pack, 48 MB: keep it in the folder, not in the repository
+*.pack

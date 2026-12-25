@@ -1,0 +1,100 @@
+out=dol mode=1 tend=4 raw0=0 raw1=0.3
+out=soft raw0=2 raw1=2.06
+out=scurve prof=1
+out=init60 init=60
+out=init80 init=80
+out=init100 init=100
+out=init140 init=140
+out=ramp2 ramp=2 tend=10
+out=ramp5 ramp=5 tend=10
+out=ramp20 ramp=20 tend=25
+out=ramp30 ramp=30 tend=35
+out=light load=0.5
+out=const quad=0 load=0.5 tend=20
+out=const25 quad=0 load=0.25 tend=16
+out=J1 J=1 tend=14
+out=J4 J=4 tend=20
+out=J8 J=8 tend=26
+out=stop fault=1 tf=12 raw0=11.96 raw1=12.12 tend=14
+out=ploss fault=2 tf=12 raw0=11.96 raw1=12.12 tend=14
+out=oc300 oc=300
+out=l30_5 mode=2 alpha=5 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_5 mode=2 alpha=5 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_5 mode=2 alpha=5 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=l30_15 mode=2 alpha=15 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_15 mode=2 alpha=15 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_15 mode=2 alpha=15 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=l30_30 mode=2 alpha=30 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_30 mode=2 alpha=30 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_30 mode=2 alpha=30 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=l30_45 mode=2 alpha=45 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_45 mode=2 alpha=45 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_45 mode=2 alpha=45 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=l30_60 mode=2 alpha=60 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_60 mode=2 alpha=60 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_60 mode=2 alpha=60 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=l30_75 mode=2 alpha=75 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_75 mode=2 alpha=75 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_75 mode=2 alpha=75 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=l30_90 mode=2 alpha=90 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_90 mode=2 alpha=90 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_90 mode=2 alpha=90 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=l30_105 mode=2 alpha=105 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_105 mode=2 alpha=105 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_105 mode=2 alpha=105 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=l30_120 mode=2 alpha=120 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_120 mode=2 alpha=120 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_120 mode=2 alpha=120 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=l30_130 mode=2 alpha=130 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_130 mode=2 alpha=130 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_130 mode=2 alpha=130 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=l30_140 mode=2 alpha=140 tend=1.6 raw0=1.4 raw1=1.48 R=0.866025 L=0.00159155
+out=l60_140 mode=2 alpha=140 tend=1.6 raw0=1.4 raw1=1.48 R=0.500000 L=0.00275664
+out=l75_140 mode=2 alpha=140 tend=1.6 raw0=1.4 raw1=1.48 R=0.258819 L=0.00307464
+out=cap-0.2 cap=-0.2
+out=cap-0.1 cap=-0.1
+out=cap0.1 cap=0.1
+out=cap0.2 cap=0.2
+out=cut fault=3 tf=12 raw0=11.96 raw1=12.6 tend=14.5
+out=jam fault=4 tf=12 raw0=11.96 raw1=12.3 tend=14
+out=short1 fault=5 tf=12 raw0=11.96 raw1=12.2 tend=18
+out=short2 fault=6 tf=12 raw0=11.96 raw1=12.4 tend=18
+out=r5 mode=2 alpha=5 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=r15 mode=2 alpha=15 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=r30 mode=2 alpha=30 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=r45 mode=2 alpha=45 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=r60 mode=2 alpha=60 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=r75 mode=2 alpha=75 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=r90 mode=2 alpha=90 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=r105 mode=2 alpha=105 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=r120 mode=2 alpha=120 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=r130 mode=2 alpha=130 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=r140 mode=2 alpha=140 tend=0.8 raw0=0.7 raw1=0.78 R=1 L=0
+out=m2_1 ramp=2 J=1 oc=600 tend=14
+out=m2_2 ramp=2 J=2 oc=600 tend=14
+out=m2_4 ramp=2 J=4 oc=600 tend=14
+out=m2_8 ramp=2 J=8 oc=600 tend=14
+out=m5_1 ramp=5 J=1 oc=600 tend=14
+out=m5_2 ramp=5 J=2 oc=600 tend=14
+out=m5_4 ramp=5 J=4 oc=600 tend=14
+out=m5_8 ramp=5 J=8 oc=600 tend=14
+out=m10_1 ramp=10 J=1 oc=600 tend=14
+out=m10_2 ramp=10 J=2 oc=600 tend=14
+out=m10_4 ramp=10 J=4 oc=600 tend=14
+out=m10_8 ramp=10 J=8 oc=600 tend=14
+out=m20_1 ramp=20 J=1 oc=600 tend=24
+out=m20_2 ramp=20 J=2 oc=600 tend=24
+out=m20_4 ramp=20 J=4 oc=600 tend=24
+out=m20_8 ramp=20 J=8 oc=600 tend=24
+out=m30_1 ramp=30 J=1 oc=600 tend=34
+out=m30_2 ramp=30 J=2 oc=600 tend=34
+out=m30_4 ramp=30 J=4 oc=600 tend=34
+out=m30_8 ramp=30 J=8 oc=600 tend=34
+out=nl load=0 tend=14
+out=nl2 load=0 raw0=9.5 raw1=9.56 tend=11.2
+out=old_nl load=0 tend=14
+out=old_nl2 load=0 raw0=9.5 raw1=9.56 tend=11.2
+out=old_miss load=0 fault=7 tf=9.5 raw0=9.45 raw1=9.75 tend=13
+out=miss_nl load=0 fault=7 tf=9.5 raw0=9.45 raw1=9.75 tend=13
+out=miss_nl60 load=0 fault=7 tf=6 raw0=5.95 raw1=6.25 tend=13
+out=miss_fan fault=7 tf=9.5 raw0=9.45 raw1=9.75 tend=13

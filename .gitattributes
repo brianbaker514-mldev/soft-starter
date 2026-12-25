@@ -1,0 +1,7 @@
+* text=auto
+*.uvprojx text eol=crlf
+*.s text
+*.pack binary
+*.SchDoc binary
+*.pdf binary
+*.PrjPcb text eol=crlf
