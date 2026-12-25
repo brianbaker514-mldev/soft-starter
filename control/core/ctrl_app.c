@@ -207,6 +207,7 @@ static uint16_t eval_inhibit(ctrl_app_t *a, const ctrl_in_t *in, uint32_t now)
         if (lo < (uint32_t)v[P_UNDERVOLT] || hi > (uint32_t)v[P_OVERVOLT]) r |= INH_VOLTAGE;
         if (a->meas.flags & (MF_SENSOR | MF_CLIP | MF_OC_TRIP)) r |= INH_MEAS;
         if (a->meas.flags & MF_OVERTEMP) r |= INH_OVERTEMP;
+        if (a->meas.flags & MF_CONTACTOR) r |= INH_CONTACTOR;
         if (v[P_INTERLOCK] && !(a->meas.flags & MF_INTERLOCK)) r |= INH_INTERLOCK;
     }
     /* With gates off each SCR pair must block mains voltage. If none is seen the
@@ -216,6 +217,7 @@ static uint16_t eval_inhibit(ctrl_app_t *a, const ctrl_in_t *in, uint32_t now)
     if (held(a, TM_SCR, scr, 300u, now)) r |= INH_SCR;
     if (a->thermal > THERMAL_TRIP * THERMAL_START_MAX) r |= INH_THERMAL;
     if (a->restart_active) r |= INH_RESTART;
+    if (in->hw_trip) r |= INH_HW_TRIP;
     return r;
 }
 
@@ -225,6 +227,7 @@ static uint8_t eval_active(ctrl_app_t *a, const ctrl_in_t *in, uint32_t now)
     const int32_t *v = a->cfg.value;
     uint32_t lo, hi, ulo, uhi, pct;
 
+    if (in->hw_trip) return FLT_HW_TRIP; /* the timer has already switched the gates off */
     if (!in->sync_valid) return FLT_SYNC_LOSS;
     if (v[P_SEQ_CHECK] && in->seq != 1) return FLT_PHASE_SEQ;
     if ((uint32_t)(now - a->poll_ms) > CTRL_COMM_TIMEOUT_MS) return FLT_COMM_LOST;
@@ -232,6 +235,7 @@ static uint8_t eval_active(ctrl_app_t *a, const ctrl_in_t *in, uint32_t now)
     if (a->meas_seen && (a->meas.flags & MF_SENSOR)) return FLT_SENSOR;
     if (!meas_ok(a, now)) return FLT_MEAS_LOST;
     if (a->meas.flags & MF_OVERTEMP) return FLT_OVERTEMP;
+    if (a->meas.flags & MF_CONTACTOR) return FLT_CONTACTOR;
     if (v[P_INTERLOCK] && !(a->meas.flags & MF_INTERLOCK)) return FLT_INTERLOCK;
     /* held(..., time, now): the condition must last this many ms before it trips */
     if (held(a, TM_FREQ, freq_bad(a), 200u, now)) return FLT_FREQUENCY;
@@ -426,6 +430,8 @@ static uint16_t cause_of(uint8_t fault)
     case FLT_OVERTEMP: return INH_OVERTEMP;
     case FLT_INTERLOCK: return INH_INTERLOCK;
     case FLT_SCR_SHORT: return INH_SCR | INH_MEAS;
+    case FLT_CONTACTOR: return INH_CONTACTOR;
+    case FLT_HW_TRIP: return INH_HW_TRIP;
     default: return 0;
     }
 }

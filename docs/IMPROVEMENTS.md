@@ -6,6 +6,9 @@ parts are healthy. They do not prove that it stays safe when a part fails.
 - Values here are **calculated**, except where "simulated" is written. Nothing was measured on hardware.
 - Check every value against the data sheet of the part you buy.
 - Net and part names are those of `hardware/FSD_schematics.pdf`. "Free pin" means free **in the drawing**: check the board.
+- **Drawings:** `hardware/FSD_schematics.pdf` pages 8 and 9 show the new circuits (Altium: `hardware/altium/FSD_Proposed.PrjPcb`).
+  On the sheets of the present board a purple `PROPOSED` value stands next to every part to be changed.
+- **Program:** the code for the new circuits is already in the project, switched off with `//`. How to use it: Part 5.
 - Power circuit, fuses and emergency stop must be checked by a qualified person.
 
 # Part 1 – Weaknesses
@@ -53,14 +56,14 @@ These changes fit on the **present board**:
 
 | Order | Remove | Fit | Solves | Firmware or setting |
 |---|---|---|---|---|
-| 1 | – | Emergency stop and feedback in the contactor circuit (3.3) | A3, A4 | contactor feedback: new |
+| 1 | – | Emergency stop and feedback in the contactor circuit (3.3) | A3, A4 | code PROPOSED 3 |
 | 2 | – | Semiconductor fuses and varistors in the cabinet (3.4) | A5 | none |
 | 3 | U19 if it is not CMOS | **74HCT04** | B3 | none |
 | 4 | C17, C21, C25 | **10 nF** X7R, 50 V | B2: delay about 0.12 ms | none. Keep the 120° limit |
-| 5 | R47 4.7 kΩ | **680 Ω**, and turn the LED of U15 round (3.5) | A6 | `TEMP_HOT_LEVEL 1` |
+| 5 | R47 4.7 kΩ | **680 Ω**, and turn the LED of U15 round (3.5) | A6 | code PROPOSED 4 |
 | 6 | R61, R76, R91 150 Ω | **510 Ω / 3 W**, pulse-proof | B4 | none |
 | 7 | R53, R68, R83 100 Ω / 2 W | **100 Ω / 5 W**, pulse-proof, low inductance | B5 | none |
-| 8 | R100, R102, R106 1 kΩ **and** Cp11, Cp12, Cp15 10 µF | **470 Ω 1 %** and **10 nF** | B6 | 互感变比 255.3, 滤波常数 0 |
+| 8 | R100, R102, R106 1 kΩ **and** Cp11, Cp12, Cp15 10 µF | **470 Ω 1 %** and **10 nF** | B6 | code PROPOSED 5, or in the menu 互感变比 255.3, 滤波常数 0 |
 | 9 | Cp8, Cp9, Cp10, Cp13, Cp14 10 µF | **10 nF** (their 1 kΩ stays) | B6 | done together with 8 |
 | 10 | R20, R24, R28, R32, R40 10 kΩ | **2.2 kΩ** 0.25 W | B8: 4.9 mA | none |
 | 11 | R62, R77, R92 3 kΩ | **10 kΩ** | B9 | none |
@@ -76,7 +79,7 @@ A1, A2 and B1 need extra parts. They can be built on a small add-on board, or in
 ## 3.1 Independent gate enable (A1) – most important new circuit
 
 **Purpose:** the LEDs get supply only while the Driver CPU is alive *and* the safety contact is closed.
-The CPU must produce a 1 kHz square wave. A pin stuck high or low gives no supply.
+The CPU must produce a square wave (500 Hz). A pin stuck high or low gives no supply.
 
 **Remove:** the direct +5 V connection at U16 pin 1, U22 pin 1, U27 pin 1 and at C15, C19, C23.
 Together they become a new net `GATE_V`.
@@ -85,27 +88,28 @@ Together they become a new net `GATE_V`.
 
 | Part | From | To |
 |---|---|---|
-| Ca 100 nF | Driver CPU U32 **PB13 (pin 52)** | BAT54S pin 3 |
-| BAT54S | pin 1 | GND |
-| Cb 470 nF, parallel Ra 100 kΩ | BAT54S pin 2 | GND |
-| Rb 47 kΩ | BAT54S pin 2 | base of Qa (S8050) |
-| Qa S8050 | collector | gate of Qb. Emitter to GND |
-| Rc 10 kΩ | gate of Qb | source of Qb |
-| Qb AO3401A (P-MOSFET) | source: +5 V **through a contact of the emergency-stop relay** | drain: `GATE_V` |
-| Rd 4.7 kΩ | `GATE_V` | GND (discharges the net) |
+| C901 220 nF | Driver CPU U32 **PB13 (pin 52)** | BAT54S pin 3 |
+| D901 BAT54S | pin 1 | GND |
+| C902 470 nF, parallel R901 100 kΩ | BAT54S pin 2 | GND |
+| R902 47 kΩ | BAT54S pin 2 | base of Q901 (S8050) |
+| R903 10 kΩ | collector of Q901. Emitter to GND | gate of Q902 |
+| R904 10 kΩ | gate of Q902 | source of Q902 |
+| Q902 AO3401A (P-MOSFET) | source: +5 V **through a contact of the emergency-stop relay** | drain: `GATE_V` |
+| R905 4.7 kΩ | `GATE_V` | GND (discharges the net) |
 
 ```
-PB13 --||--+--|>|--+--[47k]--B  Qa          +5V --/ E-stop /--S  Qb  D-- GATE_V --> U16.1 U22.1 U27.1
-     100nF |       |          C----[gate of Qb]                                 \--[4.7k]-- GND
+PB13 --||--+--|>|--+--[47k]--B Q901               +5V --/ E-stop /--S Q902 D-- GATE_V --> U16.1 U22.1 U27.1
+     220nF |       |          C----[10k]---[gate Q902]                       \--[4.7k]-- GND
           _|_     === 470nF   E                     10k from gate to source
           /_\      |  || 100k |
            |       |          |
           GND     GND        GND        (BAT54S = the two diodes)
 ```
 
-**Result:** `GATE_V` disappears within about 50 ms after the CPU stops. This is a backup: the normal stop stays fast.
-**Firmware (new):** toggle PB13 only while firing is allowed and the program runs correctly.
-**Test:** hold the Driver CPU in reset, and separately open the E-stop contact. `GATE_V` must be 0 V both times.
+**Result:** `GATE_V` disappears about 20 to 50 ms after the CPU stops (simple calculation: 18 to 24 ms). This is a backup: the normal stop stays fast.
+**Firmware:** PROPOSED 1. PB13 changes only while firing is requested and the main program runs.
+**Test:** hold the Driver CPU in reset, and separately open the E-stop contact. `GATE_V` must be 0 V both times. Without a start request it is always 0 V, so the voltages
+in stage 5 of `GUIDE.md` (U19 pins high) then only show the state of U19.
 
 ## 3.2 Stronger and faster gate drive (B1, B2, B3) – next revision
 
@@ -122,9 +126,7 @@ PB13 --||--+--|>|--+--[47k]--B  Qa          +5V --/ E-stop /--S  Qb  D-- GATE_V 
 
 Connect the unused inputs of U19 (pins 3, 9, 13) to GND.
 
-Feed `GATE_V` from **+12 V** instead of +5 V. In circuit 3.1 then connect the collector of Qa to the gate of Qb
-**through 10 kΩ**: with Rc 10 kΩ the gate-source voltage stays at −6 V (the limit of the AO3401A is ±12 V).
-Rd becomes 10 kΩ.
+Feed `GATE_V` from **+12 V** instead of +5 V. Circuit 3.1 needs no other change: R903 and R904 keep the gate-source voltage at −6 V (the limit of the AO3401A is ±12 V).
 
 **Result:** (12 V − 3 × 1.2 V − 0.2 V) / 510 Ω = **16 mA** instead of about 10 mA, and practically no switch-off delay.
 **Unchanged:** CPU pin low = SCR on, so `BOARD_GATE_ACTIVE_HIGH` stays 0.
@@ -140,10 +142,11 @@ Rd becomes 10 kΩ.
 | 100 Ω / 2 W + 0.1 µF class X2, in series | directly across the AC contactor coil | protects relay contact, less interference |
 | Lockable main switch in front of the device | L1, L2, L3 | isolation for work on the motor |
 
-**Firmware (new):** DO1 off, but DI_2 still on after 0.2 s → fault, no start. DO1 on, but DI_2 not on after 0.5 s → fault.
+**Firmware:** PROPOSED 3. DO1 off, but DI_2 still on after 0.2 s = welded: E19 接触器故障, DO1 stays off until the power is
+switched off. DO1 on, but DI_2 not on after 0.5 s = not closed: E19, also while the emergency stop is pressed.
 First confirm that DI_2 really is PC6 (pin 63).
-**If the contactor is welded, no low-voltage circuit can open it.** For this case use a second contactor in series or
-a main breaker with shunt trip, operated by the feedback fault.
+**If the contactor is welded, no low-voltage circuit can open it.** For this case use a **second
+contactor in series**, both coils in parallel, both auxiliary contacts in parallel.
 
 ## 3.4 Fuses and overvoltage (A5)
 
@@ -164,13 +167,14 @@ varistors do not protect enough.
 1. Use three normally **closed** thermostats (for example 80 °C), wired in series outside the board. Connect the two ends to **J1**; leave J2 and J3 empty.
 2. Exchange the connections of **U15 pins 1 and 2**, so that the current flows: +5 V → R47 → U15 pin 1 → U15 pin 2 → J1 → thermostats → GND.
 3. **R47: 4.7 kΩ → 680 Ω**, giving 5.6 mA.
-4. Set `TEMP_HOT_LEVEL` to `1` in `measure/target/board_meas.h`.
+4. Remove the `//` of PROPOSED 4 in `measure/target/board_meas.h`.
 
 **Result:** too hot, broken wire and missing plug all report "too hot". The old normally open switches must not be used with this.
 
 **Step 2, next revision, real temperature:** NTC 10 kΩ (B = 3950) from Main CPU U1 **PC4 (pin 33)** to GND, 10 kΩ 1 % from
 PC4 to 3.3 V, 100 nF from PC4 to GND. About 0.43 V at 75 °C and 0.33 V at 85 °C. Near 3.3 V = wire broken,
-near 0 V = short circuit. **Check PC4 first:** the CPU pin of `AI_Input` was cut off in the photo and could be this one. If it is, use PB1 (pin 36, ADC channel 9). Mount it electrically insulated. **Firmware (new):** ADC channel 14, warning and trip limits.
+near 0 V = short circuit. **Check PC4 first:** the CPU pin of `AI_Input` was cut off in the photo and could be this one. If it is, use PB1 (pin 36, ADC channel 9). Mount it electrically insulated. **Firmware:** PROPOSED 6: trip at 85 °C, ready again below 75 °C. A broken sensor also trips. With PB1 change `GPIOC, 4` to
+`GPIOB, 1`, channel 14 to 9, and the sampling time register (`SMPR2 = 7uL << 27`).
 
 ## 3.6 Current measurement and hardware trip (A2, B6, B7)
 
@@ -202,8 +206,8 @@ Unused fourth comparator: + input to GND, − input to `I_LIM`, output open.
 `TRIP_N` low. Timer TIM1 then switches all three gates off **in hardware**, within microseconds, without the display bus.
 An SCR that already conducts continues until its current reaches zero (up to about one mains period), so the fuses are still needed.
 
-**Firmware (new):** Main CPU drives PB12 high only while healthy. Driver CPU: PE15 as input, TIM1 break enabled,
-active low, automatic restart disabled, shown as a fault. The gates already use TIM1, so the pins stay.
+**Firmware:** PROPOSED 2, in **both** programs. Main CPU: PB12 is high only while the measurement works and no overcurrent is stored.
+Driver CPU: PE15 is the break input of TIM1, active low, no automatic restart. The display shows E20 硬件保护动作.
 **Test, motor off:** apply 2.6 V to `AI_IA` with the CT disconnected. PE14, PE12, PE10 must be high at once and stay high.
 
 ## 3.7 Optotriac, snubber and Sig_x (B4, B5, B9)
@@ -238,7 +242,7 @@ R20, R24, R28, R32, R40: 10 kΩ → **2.2 kΩ**. For long wires add **100 nF** f
 ## 3.10 Display cable, RS-485, AI+ (C2, C3, C4)
 
 - **Display cable:** shielded, below 2 m, away from motor cables. **100 Ω** in series in TX and RX at both ends, ESD diodes (for example PESD5V0S1BA) from each line to GND at both connectors. Pins 2 and 3 stay crossed.
-- **RS-485 direction, U4:** remove R7 from +5 V. Connect the collector of U4 to +5 V, its emitter to MAX485 pins 2 and 3, and R7 (4.7 kΩ) from there to GND. The bus then stays free during reset. **Firmware:** `485_DIR` is reversed: high = receive.
+- **RS-485 direction, U4:** remove R7 from +5 V. Connect the collector of U4 to +5 V, its emitter to MAX485 pins 2 and 3, and R7 (4.7 kΩ) from there to GND. The bus then stays free during reset. **Firmware:** PROPOSED 7, because `485_DIR` is reversed: high = receive.
 - **RS-485 bus:** **120 Ω** with a jumper between A and B, **SM712** from A and B to bus ground. For a long cable: isolated supply (for example B0505S) for the MAX485, with its ground separated from the CPU ground.
 - **AI+:** R131 250 Ω → **150 Ω 1 %** (20 mA = 3.0 V), 1 kΩ in series and a BAT54S (GND / 3.3 V) at the ADC pin.
 
@@ -249,8 +253,8 @@ R20, R24, R28, R32, R40: 10 kΩ → **2.2 kΩ**. For long wires add **100 nF** f
 | Correct phase voltage | wire link | N2 to N, after checking the transformers | none |
 | Earth fault | earth-leakage relay with one ring transformer around L1, L2, L3 **together** | its healthy contact in series with the interlock at DI_1 | none (shows E16) |
 | Motor too hot | PTC thermistor relay in the motor winding circuit | healthy contact also in the DI_1 series | none (shows E16) |
-| Bypass | contactor parallel to the SCRs, rated for motor current | coil through an auxiliary relay on DO2, feedback contact to DI_3 | **new. DO2 is not a bypass command today** |
-| Fan monitoring | fan with alarm contact | DI_4 | new |
+| Bypass | contactor parallel to the SCRs, rated for motor current | coil through an auxiliary relay on DO2, feedback contact to DI_3 | **not written, not drawn. DO2 is not a bypass command today** |
+| Fan monitoring | fan with alarm contact | DI_4 (P3 pin 4), +12 V from P3 pin 6 | PROPOSED 8 |
 
 With a bypass the snubbers and gate circuits must remain connected, and the bypass must open **before** a soft stop begins.
 The CTs must stay in the motor current path.
@@ -258,9 +262,34 @@ The CTs must stay in the motor current path.
 # Part 4 – Order of work
 
 1. **Before regular use with mains:** 3.3, 3.4, 3.5 step 1, and lines 3 to 7 of the table in Part 2.
-2. **Before unattended use:** 3.1 and 3.6 with new firmware.
+2. **Before unattended use:** 3.1 and 3.6 with PROPOSED 1, 2 and 5.
 3. **Next board revision:** 3.2, 3.7 to 3.10 together, with the creepage distances between mains and low voltage checked.
 4. **Options:** 3.11.
 
-After every hardware change repeat stages 4, 5 and 6 of `GUIDE.md` **without the motor**. Changes marked "new" are **not**
-in the present firmware: the circuit alone has no effect, or (3.1 and 3.6) keeps the gates off.
+After every hardware change repeat stages 4, 5 and 6 of `GUIDE.md` **without the motor**.
+
+# Part 5 – Switching on the code
+
+The lines stand between `>>> PROPOSED n` and `<<< PROPOSED n`. Each starts with `//`, so the present program ignores them.
+
+1. Build and check the circuit first.
+2. In Keil press Ctrl+Shift+F and search for `PROPOSED n` (n = the number).
+3. In **every** block found with this number remove the `//` at the start of the lines (select them, then Edit → Advanced → Uncomment Selection). Leave the `/* */` lines.
+4. Build. Program every CPU named in the table.
+5. Test without the motor.
+
+| n | Function | File | Blocks | Program again | If you switch it on **without** the circuit |
+|---|---|---|---|---|---|
+| 1 | Gate enable | `control/target/main.c` | 2 | Driver CPU | nothing: a free pin changes its level |
+| 2 | Hardware trip | `control/target/main.c` | 5 | Driver CPU | no start, 硬件保护动作 |
+| 2 | | `measure/target/main.c` | 2 | Main CPU | nothing |
+| 3 | Contactor feedback | `measure/target/main.c` | 1 | Main CPU | no start, 接触器故障 |
+| 4 | Closed thermostats | `measure/target/board_meas.h` | 1 | Main CPU | no start, 散热器过热 |
+| 5 | 470 Ω and 10 nF | `common/fsd_params.c` | 1 | Driver CPU | **current is shown more than twice too high** |
+| 6 | Temperature sensor | `measure/target/main.c` | 3 | Main CPU | no start, 散热器过热 |
+| 7 | RS-485 direction | `measure/target/main.c` | 1 | Main CPU | RS-485 chip transmits all the time |
+| 8 | Fan alarm | `measure/target/main.c` | 1 | Main CPU | 散热器过热 5 s after the fan starts |
+
+- The other direction is worse: **with the parts of number 5 but the old settings the current is shown too low.** Change both together. A device that already has stored settings keeps them: enter 互感变比 255.3 and 滤波常数 0 in the menu.
+- The new messages E19 and E20 are already in all three programs. Before the first use of number 2 or 3 program **all three** CPUs with this version.
+- Tested only on an emulated CPU (`tools/crosscheck/proposed.py`): every block alone and all together. Not tested in Keil or on hardware.

@@ -369,6 +369,7 @@ static const struct { uint16_t bit, str; } reasons[] = {
     {INH_COMM, S_I_COMM},         {INH_MEAS, S_I_MEAS},                   {INH_SYNC, S_I_SYNC},
     {INH_PHASE_SEQ, S_I_SEQ},     {INH_FREQUENCY, S_I_FREQ},              {INH_VOLTAGE, S_I_VOLTAGE},
     {INH_OVERTEMP, S_I_TEMP},     {INH_INTERLOCK, S_I_INTERLOCK},         {INH_SCR, S_I_SCR},
+    {INH_CONTACTOR, S_I_CONTACTOR}, {INH_HW_TRIP, S_I_HW_TRIP},
     {INH_THERMAL, S_I_THERMAL},   {INH_RESTART, S_I_RESTART}};
 
 static void draw_reason(const hmi_link_t *l, int y, uint32_t now)
@@ -524,5 +525,5 @@ void ui_draw(ui_t *u, hmi_link_t *l, uint32_t now)
 
 /* The string table must follow the enumerations it is indexed with. */
 typedef char assert_states[(S_ST_FAULT - S_ST_INIT == ST_FAULT - ST_INIT) ? 1 : -1];
-typedef char assert_faults[(S_F_NO_CURRENT - S_F_NONE == FLT_NO_CURRENT) ? 1 : -1];
+typedef char assert_faults[(S_F_HW_TRIP - S_F_NONE == FLT_HW_TRIP) ? 1 : -1];
 typedef char assert_results[(S_R_NVM - S_R_BAD_STATE == RES_NVM - RES_BAD_STATE) ? 1 : -1];

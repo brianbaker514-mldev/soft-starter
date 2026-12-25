@@ -1,5 +1,18 @@
 #include "fsd_params.h"
 
+/* Pre-filled values for the PRESENT board: burden 1 kOhm with 10 uF.
+ * CT ratio in 0.1 A per mA, filter constant in 0.1 ms. */
+#define DEF_CT_RATIO 1200
+#define DEF_FILTER_RC 100
+/* >>> PROPOSED 5: new current burden. Use it ONLY after R100, R102, R106 = 470 Ohm AND Cp8 to Cp15 = 10 nF.
+ * Remove the // from the lines below. A device that already has stored settings keeps them: then
+ * also enter 255.3 and 0 in the menu */
+//#undef DEF_CT_RATIO
+//#undef DEF_FILTER_RC
+//#define DEF_CT_RATIO 2553 /* 120 A/mA / 0.47 kOhm = 255.3 */
+//#define DEF_FILTER_RC 0   /* no reconstruction: the waveform is no longer smoothed */
+/* <<< PROPOSED 5 */
+
 /* Defaults only pre-fill the editor. Every PF_REQUIRED value must be confirmed
  * by an operator before the control MCU permits a start (SAFE-04). */
 const param_info_t g_param_info[P_COUNT] = {
@@ -25,10 +38,10 @@ const param_info_t g_param_info[P_COUNT] = {
     /* SEQ_CHECK      */ {0, 1, 1, PF_PROTECTED, 0},
     /* SCR_CHECK      */ {0, 1, 1, PF_PROTECTED, 0},
     /* INTERLOCK      */ {0, 1, 0, PF_REQUIRED | PF_PROTECTED, 0},
-    /* CT_RATIO       */ {10, 10000, 1200, PF_REQUIRED | PF_PROTECTED, 1},
+    /* CT_RATIO       */ {10, 10000, DEF_CT_RATIO, PF_REQUIRED | PF_PROTECTED, 1},
     /* CAL_CURRENT    */ {800, 1200, 1000, PF_PROTECTED, 1},
     /* CAL_VOLTAGE    */ {800, 1200, 1000, PF_PROTECTED, 1},
-    /* FILTER_RC      */ {0, 200, 100, PF_PROTECTED, 1},
+    /* FILTER_RC      */ {0, 200, DEF_FILTER_RC, PF_PROTECTED, 1},
     /* SYNC_OFFSET    */ {-100, 100, 0, PF_PROTECTED, 1},
     /* ACCESS_CODE    */ {0, 9999, 0, PF_REQUIRED | PF_PROTECTED | PF_SECRET, 0},
 };

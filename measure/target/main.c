@@ -103,6 +103,43 @@ static int di_active(GPIO_TypeDef *port, unsigned pin) { return !((port->IDR >> 
  * 1 << (pin + 16) to BSRR sets the pin low, 1 << pin sets it high. */
 static void relay(unsigned pin, int on) { GPIOD->BSRR = on ? 1uL << (pin + 16u) : 1uL << pin; }
 
+/* >>> PROPOSED 6: heatsink temperature sensor, part 1 of 3.
+ * NTC 10 kOhm (B 3950) from PC4 (pin 33) to GND, 10 kOhm from PC4 to 3.3 V.
+ * ADC2 is used, so the current and voltage measurement of ADC1 does not change.
+ * ADC value = 4096 x R / (R + 10 kOhm): 75 C = 531, 85 C = 405, wire broken = 4095, short = 0 */
+//#define NTC_HOT 405u   /* 85 C: trip */
+//#define NTC_COOL 531u  /* 75 C: ready again */
+//#define NTC_OPEN 4000u /* wire broken */
+//static void ntc_init(void)
+//{
+//    bsp_pin(GPIOC, 4, PIN_ANALOG);
+//    RCC->APB2ENR |= RCC_APB2ENR_ADC2EN;
+//    ADC2->SMPR1 = 7uL << 12; /* channel 14, longest sampling time */
+//    ADC2->SQR3 = 14;
+//    ADC2->CR2 = ADC_CR2_ADON | ADC_CR2_CONT;
+//    bsp_delay_us(10);
+//    ADC2->CR2 |= ADC_CR2_RSTCAL;
+//    while (ADC2->CR2 & ADC_CR2_RSTCAL) {}
+//    ADC2->CR2 |= ADC_CR2_CAL;
+//    while (ADC2->CR2 & ADC_CR2_CAL) {}
+//    ADC2->CR2 |= ADC_CR2_ADON; /* second write starts the continuous conversion */
+//}
+///* 1 = too hot, or the sensor is broken. The value must be bad for 100 ms. */
+//static int ntc_hot(uint32_t now)
+//{
+//    static uint32_t good_ms;
+//    static uint8_t bad;
+//    uint32_t raw = ADC2->DR & 0xFFFu;
+//    if (raw > NTC_OPEN || raw < (bad ? NTC_COOL : NTC_HOT)) {
+//        if (now - good_ms > 100u) bad = 1;
+//    } else {
+//        bad = 0;
+//        good_ms = now;
+//    }
+//    return bad;
+//}
+/* <<< PROPOSED 6 */
+
 int main(void)
 {
     uint8_t reply[PROTO_MAX_FRAME], hot = 0;
@@ -131,9 +168,17 @@ int main(void)
     /* PIN CHECK: 485_DIR on PA8. RS-485 is not used. Low = optocoupler U4 on = the RS-485
      * chip receives. An open pin would leave it transmitting and block a connected line. */
     GPIOA->BSRR = 1uL << (8 + 16);
+    /* >>> PROPOSED 7: RS-485 with U4 as emitter follower and R7 to GND: the meaning of 485_DIR is
+     * reversed, HIGH = receive */
+//    GPIOA->BSRR = 1uL << 8;
+    /* <<< PROPOSED 7 */
     bsp_pin(GPIOA, 8, PIN_OUT_2M);
     /* PIN CHECK: LED on PE2 (also at the end of the main loop) */
     bsp_pin(GPIOE, 2, PIN_OUT_2M); /* LED */
+    /* >>> PROPOSED 2: hardware trip, Main CPU part 1 of 2. PB12 (pin 51), low until everything is healthy */
+//    GPIOB->BSRR = 1uL << 28;
+//    bsp_pin(GPIOB, 12, PIN_OUT_2M);
+    /* <<< PROPOSED 2 */
 
     RCC->APB1ENR |= RCC_APB1ENR_USART3EN;
     /* PIN CHECK: bus TX = PC10, RX = PC11. USART3 can only be on PB10/PB11 (no remap),
@@ -150,6 +195,9 @@ int main(void)
     NVIC_EnableIRQ(USART3_IRQn);
     meas_init(&app);
     adc_init();
+    /* >>> PROPOSED 6: heatsink temperature sensor, part 2 of 3 */
+//    ntc_init();
+    /* <<< PROPOSED 6 */
 
     for (;;) {
         uint32_t now;
@@ -177,6 +225,17 @@ int main(void)
             hot_ms = now;
         }
         in.overtemp = hot;
+        /* >>> PROPOSED 6: heatsink temperature sensor, part 3 of 3. Shown as "heatsink too hot" */
+//        if (ntc_hot(now)) in.overtemp = 1;
+        /* <<< PROPOSED 6 */
+        /* >>> PROPOSED 8: fan with alarm contact on DI_4 (closed = fan turns). If the contact stays open for 5 s
+         * while the fan is switched on, the device reports "heatsink too hot" */
+//        {
+//            static uint32_t fan_ok_ms;
+//            if (!app.out.fan || di_active(DI4_PORT, DI4_PIN)) fan_ok_ms = now;
+//            if (now - fan_ok_ms > 5000u) in.overtemp = 1;
+//        }
+        /* <<< PROPOSED 8 */
         in.interlock_ok = (uint8_t)di_active(DI1_PORT, DI1_PIN);
         in.di = (uint8_t)(in.interlock_ok | (di_active(DI2_PORT, DI2_PIN) << 1) | (di_active(DI3_PORT, DI3_PIN) << 2) |
                           (di_active(DI4_PORT, DI4_PIN) << 3) | (di_active(DI5_PORT, DI5_PIN) << 4));
@@ -184,6 +243,31 @@ int main(void)
         in.sensor_ok = (uint8_t)(!overrun && now - adc_ms < 20u);
         in.hw_confirmed = BOARD_HW_CONFIRMED;
         meas_tick(&app, &in, now);
+        /* >>> PROPOSED 3: contactor feedback. Auxiliary contact between P3 pin 6 (+12 V) and P3 pin 2 (DI_2),
+         * closed = contactor closed. FIRST confirm that DI_2 really is PC6 (pin 63).
+         * Relay off but contact closed for 0.2 s = welded: DO1 stays off until the power is switched
+         * off. Relay on but contact open for 0.5 s = not closed (also with the emergency stop pressed).
+         * Both give fault E19 or refuse the start */
+//        {
+//            static uint32_t agree_ms; /* last time when relay and contact agreed */
+//            int closed = di_active(DI2_PORT, DI2_PIN);
+//            if (now < 500u) app.out.healthy = 0; /* time to find a welded contactor after power-up */
+//            if (in.contactor != CONTACTOR_WELDED) {
+//                if (closed == app.out.healthy) {
+//                    agree_ms = now;
+//                    in.contactor = CONTACTOR_OK;
+//                } else if (app.out.healthy && now - agree_ms > 500u) {
+//                    in.contactor = CONTACTOR_NOT_CLOSED;
+//                } else if (!app.out.healthy && now - agree_ms > 200u) {
+//                    in.contactor = CONTACTOR_WELDED;
+//                }
+//            }
+//        }
+        /* <<< PROPOSED 3 */
+        /* >>> PROPOSED 2: hardware trip, Main CPU part 2 of 2. PB12 high = healthy. If this CPU resets, the
+         * pull-down resistor makes the line low and the gates go off */
+//        GPIOB->BSRR = (in.sensor_ok && in.hw_confirmed && !app.oc_trip) ? 1uL << 12 : 1uL << 28;
+        /* <<< PROPOSED 2 */
         /* Relay decisions are made in meas_tick(), measure/core/meas_app.c */
         relay(DO1_PIN, app.out.healthy);
         relay(DO2_PIN, app.out.ramp_done);

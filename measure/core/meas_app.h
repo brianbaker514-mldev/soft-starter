@@ -16,12 +16,16 @@ enum { CH_IA, CH_IB, CH_IC, CH_UA, CH_UB, CH_UC, CH_UAB, CH_UBC, CH_COUNT };
 #define MEAS_LINK_TIMEOUT_MS 500u
 #define MEAS_FAN_RUNON_MS 120000u
 
+/* contactor compared with DO1; always CONTACTOR_OK without PROPOSED 3 */
+enum { CONTACTOR_OK, CONTACTOR_NOT_CLOSED, CONTACTOR_WELDED };
+
 typedef struct {
     uint8_t overtemp;     /* 1 = a heatsink switch has operated */
     uint8_t interlock_ok; /* 1 = external interlock closed */
     uint8_t di;           /* raw input bits for display */
     uint8_t sensor_ok;    /* ADC running and reference plausible */
     uint8_t hw_confirmed;
+    uint8_t contactor;    /* CONTACTOR_x */
 } meas_in_t;
 
 typedef struct {

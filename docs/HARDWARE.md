@@ -25,7 +25,8 @@ checked against pins with a fixed function (SWDIO on PA13, TX on PA9).
 | 16 | R61, R76, R91 are only 150 Ω. | The peak current through the optotriac can reach about 3 A when firing near the voltage peak. | None. The data sheet allows 1 A: use 510 Ω. |
 | 17 | R20, R24, R28, R32, R40 (10 kΩ) give the input optocouplers only about 1.1 mA, just what the output side needs. | An input may not be recognised with a weak optocoupler. | None. Use 2.2 kΩ. |
 
-All weaknesses, with the parts and pins to change: `IMPROVEMENTS.md`.
+All weaknesses, with the parts and pins to change: `IMPROVEMENTS.md`. The pins PB13 and PE15 of the Driver CPU and
+PB12 and PC4 of the Main CPU are reserved for the proposed circuits.
 
 RS-485/Modbus, the AT24C08 EEPROMs and AI+ are fitted but unused: remote control is
 optional in the specification. The main CPU holds `485_DIR` low, because the RS-485 chip

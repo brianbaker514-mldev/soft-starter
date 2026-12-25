@@ -20,6 +20,10 @@
  *   LCD_RX   PA10  input      USART1 RX, from the display board        main
  *   LED      PB12  output     blinks slowly = running, fast = fault    main
  *
+ * PROPOSED, not used yet (code switched off with // in main.c):
+ *   GATE_PUMP  PB13  output   500 Hz while firing is requested
+ *   TRIP_N     PE15  input    low = hardware trip, gates off (TIM1_BKIN)
+ *
  * DANGER: Sync_x, Sig_x and Dri_x of one letter must belong to the SAME phase. If two
  * phases are exchanged, the SCRs fire at a wrong angle (120 degrees off) and the
  * current is uncontrolled.

@@ -37,6 +37,8 @@ typedef enum {
     FLT_INTERLOCK,
     FLT_UNBALANCE,
     FLT_NO_CURRENT,
+    FLT_CONTACTOR, /* only with PROPOSED 3 */
+    FLT_HW_TRIP,   /* only with PROPOSED 2 */
     FLT_COUNT
 } fsd_fault_t;
 
@@ -55,6 +57,8 @@ typedef enum {
 #define INH_THERMAL          0x0800u /* motor thermal model still hot */
 #define INH_RESTART          0x1000u
 #define INH_FREQUENCY        0x2000u
+#define INH_CONTACTOR        0x4000u /* only with PROPOSED 3 */
+#define INH_HW_TRIP          0x8000u /* only with PROPOSED 2 */
 
 typedef enum {
     RES_OK = 0,
@@ -76,6 +80,8 @@ typedef enum {
 #define MF_OVERTEMP    0x0010u
 #define MF_INTERLOCK   0x0020u /* external interlock input is healthy */
 #define MF_UNCONFIRMED 0x0040u /* measurement pin map still marked unverified */
+
+#define MF_CONTACTOR   0x0080u /* contactor does not follow DO1, only with PROPOSED 3 */
 
 /* Control status flags */
 #define CF_COMMISSIONED 0x01u

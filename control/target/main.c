@@ -36,6 +36,26 @@ static volatile uint16_t req_alpha;
 static volatile uint32_t g_ms;
 static volatile uint8_t block_pct[3];
 
+/* ==================== PROPOSED CODE (NOT ACTIVE) ====================
+ * Lines between ">>> PROPOSED n" and "<<< PROPOSED n" belong to a circuit that is NOT on the
+ * board yet (sheets "Proposed", docs/IMPROVEMENTS.md). They are switched off with //.
+ * After the circuit is built: remove the // from ALL blocks with this number, in ALL files
+ * listed, rebuild, and program every CPU concerned. In Keil: select the lines,
+ * Edit > Advanced > Uncomment Selection.
+ *   1  gate enable by PB13                       control/target/main.c (2 blocks)
+ *   2  hardware trip, PE15 (Driver), PB12 (Main) control/target/main.c (5), measure/target/main.c (2)
+ *   3  contactor feedback on DI_2                measure/target/main.c (1)
+ *   4  normally closed thermostats               measure/target/board_meas.h (1)
+ *   5  470 Ohm burden and 10 nF                  common/fsd_params.c (1)
+ *   6  temperature sensor on PC4                 measure/target/main.c (3)
+ *   7  RS-485 idle during reset                  measure/target/main.c (1)
+ *   8  fan alarm on DI_4                         measure/target/main.c (1)
+ * Block 2 without its circuit blocks every start: PE15 is then low. */
+
+/* >>> PROPOSED 2: hardware trip, Driver part 1 of 5. Counts down after a trip, in ms */
+//static volatile uint8_t hw_trip;
+/* <<< PROPOSED 2 */
+
 /* ---- gate outputs ----------------------------------------------------------- */
 
 /* Timer output modes (OCxM bits, reference manual RM0008):
@@ -105,6 +125,13 @@ static void gate_init(void)
     TIM1->CCER = TIM_CCER_CC2NE | TIM_CCER_CC3NE | TIM_CCER_CC4E | TIM_CCER_CC2NP | TIM_CCER_CC3NP | TIM_CCER_CC4P;
 #endif
     TIM1->BDTR = TIM_BDTR_OSSI; /* MOE = 0: outputs driven to the idle level */
+    /* >>> PROPOSED 2: hardware trip, part 2 of 5.
+     * PE15 (pin 46) = TIM1_BKIN with pull-down. LOW or an open wire switches all three gates
+     * off in hardware (break input, active low). They stay off until the program allows them again */
+//    GPIOE->BRR = 1u << 15;
+//    bsp_pin(GPIOE, 15, PIN_IN_PULL);
+//    TIM1->BDTR = TIM_BDTR_OSSI | TIM_BDTR_BKE;
+    /* <<< PROPOSED 2 */
     TIM1->EGR = TIM_EGR_UG;
     TIM1->CR1 = TIM_CR1_CEN;
     for (i = 0; i < 3; i++) bsp_pin(GPIOE, pins[i], PIN_AF_50M);
@@ -166,6 +193,16 @@ static void tick_1ms(void)
 
     g_ms++;
     ps_poll(&sync_st, g_ms);
+    /* >>> PROPOSED 2: hardware trip, part 3 of 5. Notices the trip and prevents a restart */
+//    if ((TIM1->SR & TIM_SR_BIF) || !(GPIOE->IDR & GPIO_IDR_IDR15)) {
+//        TIM1->SR = (uint16_t)~TIM_SR_BIF;
+//        req_enable = 0;
+//        if (gates_running) gates_kill();
+//        hw_trip = 100; /* keep the message for 100 ms, so that the main loop sees it */
+//    } else if (hw_trip) {
+//        hw_trip--;
+//    }
+    /* <<< PROPOSED 2 */
     /* SAFETY: without a valid sync or without permission from ctrl_tick() the gates are
      * switched off here, at the latest after 1 ms. */
     if (!sync_st.valid || !req_enable) {
@@ -329,6 +366,10 @@ int main(void)
 
     /* PIN CHECK: LED on PB12 (also in the main loop below) */
     bsp_pin(GPIOB, 12, PIN_OUT_2M);
+    /* >>> PROPOSED 1: gate enable, part 1 of 2. PB13 (pin 52) feeds the charge pump */
+//    GPIOB->BSRR = 1uL << 29; /* PB13 low */
+//    bsp_pin(GPIOB, 13, PIN_OUT_2M);
+    /* <<< PROPOSED 1 */
     /* sync and signal inputs have external resistors: reset state (floating) is right */
     /* PIN CHECK: bus RX on PA10 with pull-up, bus TX on PA9 (USART1, no remap) */
     GPIOA->BSRR = 1u << 10;
@@ -374,6 +415,9 @@ int main(void)
         __enable_irq();
         for (i = 0; i < 3; i++) in.blocking_pct[i] = block_pct[i];
         in.hw_confirmed = BOARD_HW_CONFIRMED;
+        /* >>> PROPOSED 2: hardware trip, part 4 of 5. Reports the trip to the state machine (fault E20) */
+//        in.hw_trip = hw_trip != 0;
+        /* <<< PROPOSED 2 */
         now = g_ms;
         /* 3. State machine and all protections: control/core/ctrl_app.c */
         ctrl_tick(&app, &in, now);
@@ -382,10 +426,20 @@ int main(void)
         /* 4. Hand the result to the interrupts. SAFETY: with BOARD_HW_CONFIRMED = 0 the
          * firing can never be requested, whatever the application decides. */
         req_enable = (uint8_t)(app.gate.enable && BOARD_HW_CONFIRMED);
+        /* >>> PROPOSED 2: hardware trip, part 5 of 5. A trip since step 2 has priority */
+//        if (hw_trip) req_enable = 0;
+        /* <<< PROPOSED 2 */
         req_alpha = app.gate.alpha_x10;
         req_full = app.gate.full;
         if (!req_enable && gates_running) gates_kill(); /* stop now, not at the next tick */
         __enable_irq();
+
+        /* >>> PROPOSED 1: gate enable, part 2 of 2.
+         * PB13 changes every ms (500 Hz) only while firing is requested and this loop runs.
+         * A pin stuck high or low gives no supply to the optotriac LEDs */
+//        if (req_enable) GPIOB->BSRR = (now & 1u) ? 1uL << 13 : 1uL << 29;
+//        else GPIOB->BSRR = 1uL << 29;
+        /* <<< PROPOSED 1 */
 
         /* LED on PB12: slow blinking = normal, fast = fault. 1uL << 28 clears pin 12. */
         GPIOB->BSRR = (now & (app.state == ST_FAULT ? 128u : 512u)) ? 1u << 12 : 1uL << 28;

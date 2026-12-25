@@ -237,6 +237,91 @@ Temp_Relay_IN: U1.55
 NC: U1.73
 VBAT: U1.6""")
 
+# proposed circuits, from the tables in docs/IMPROVEMENTS.md
+E["Proposed_Gate"] = exp("""GATE_PUMP: C901.1
+-: C901.2 D901A.3 D901B.3
+-: D901B.2 C902.1 R901.1 R902.1
+-: R902.2 Q901.B
+-: Q901.C R903.1
+-: R903.2 R904.2 Q902.1
+-: R904.1 Q902.2 K901A.1
+GATE_V: Q902.3 R905.1
++5V: K901A.2 U901E.3 C915.1
+-: R911.2 C911.1 U901A.4
+-: R912.2 C912.1 U901B.6
+-: R913.2 C913.1 U901C.8
+I_LIM: U901A.5 U901B.7 U901C.9 U901D.10 R916.2 R917.1 C914.1
+TRIP_N: U901A.2 U901B.1 U901C.14 R914.2 R915.1
+-: U901D.13
+HEALTHY: R914.1
+AI_IA: R911.1 R921.1
+AI_IB: R912.1 R922.1
+AI_IC: R913.1 R923.1
+ADC_IA: R921.2 D921A.3 D921B.3
+ADC_IB: R922.2 D922A.3 D922B.3
+ADC_IC: R923.2 D923A.3 D923B.3
+VAA(+3.3V): R916.1 D921B.2 D922B.2 D923B.2
+GND: D901A.1 C902.2 R901.2 Q901.E R905.2 C911.2 C912.2 C913.2 R915.2 R917.2 C914.2 U901D.11 U901E.12 C915.2 D921A.1 D922A.1 D923A.1 R932.2 R935.2 R938.2 Q931.E Q932.E Q933.E""")
+for a, b, u, q, v in ((2, 931, "U18", "Q931", 0), (6, 934, "U24", "Q932", 0), (10, 937, "U29", "Q933", 0)):
+    E["Proposed_Gate"] += exp(f"U19_{a}: R{b}.1\n-: R{b}.2 R{b + 1}.1 {q}.B\n-: {q}.C R{b + 2}.1\n{u}_2: R{b + 2}.2")
+E["Proposed_IO"] = exp("""L1: F901.1
+L2: F902.1
+L3: F903.1
+-: F901.2 KM1A.1
+-: F902.2 KM1B.1
+-: F903.2 KM1C.1
+-: KM1A.2 F904.1
+-: KM1B.2 F905.1
+-: KM1C.2 F906.1
+KA-: F904.2 RV901.1 RV903.1
+KB-: F905.2 RV901.2 RV902.1
+KC-: F906.2 RV902.2 RV903.2
+L_CTRL: F907.1
+K12: F907.2
+K14: K901B.1
+-: K901B.2 KM1.A1 R941.1
+-: R941.2 C941.1
+N_CTRL: KM1.A2 C941.2
+P_IN2: KM1D.2
+-: R47.2 U15.1
+-: U15.2 S901.1
+-: S901.2 S902.1
+-: S902.2 S903.1
+Temp_Relay_IN: U15.4
+AI_NTC: R942.2 RT901.1 C942.1
+-: K902.2 K903.1
+-: K903.2 K904.1
+P_IN1: K904.2
+P_IN4: K905.2
+N2: JP901.1
+N: JP901.2
+DI_1: C951.1
+DI_2: C952.1
+DI_3: C953.1
+DI_4: C954.1
+DI_5: C955.1
+PWR_IN: F908.1
+-: F908.2 D_Power1.1
++12V: D_Power1.2 D941.K Cp941.1 KM1D.1 K902.1 K905.1
++5V: R47.1 D942.K U4.4
+NRST: U902.2
+AX_NRST: U903.2
+VBB(+3.3V): U903.3
+485_DIR: R9.1
+-: R9.2 U4.2
+RE_DE: U4.3 R7.1
+MOD+: R951.1 D943.1
+MOD-: R951.2 D943.2
+LCD_TX: R952.1
+LCD_RX: R953.1
+CON_LCD1_2: R952.2 D944.2
+CON_LCD1_3: R953.2 D945.2
+AI+: R131.1
+AI_Input: R954.1
+ADC_AI: R954.2 D946A.3 D946B.3
+VAA(+3.3V): R942.1 U902.3 U4.1 D946B.2
+GND: S903.2 U15.3 RT901.2 C942.2 C951.2 C952.2 C953.2 C954.2 C955.2 D941.A Cp941.2 D942.A U902.1 U903.1 R7.2 D943.3 D944.1 D945.1 R131.2 D946A.1""")
+
 port, owner = {}, {}
 for name, want in E.items():
     recs = records(D / f"{name}.SchDoc")
@@ -244,7 +329,10 @@ for name, want in E.items():
     cpu = {"Main_CPU": "U1", "Driver": "U32", "Display": "U1"}.get(name)
     refs = [r["TEXT"] for r in recs if r["RECORD"] == "34"]
     ok(len(refs) == len(set(refs)), f"{name}: duplicate reference")
+    EXISTING = {"R47", "U15", "D_Power1", "U4", "R9", "R7", "R131"}  # drawn again on a proposed sheet with a new value or connection
     for r in refs if name != "Display" else ():  # the display is a separate board
+        if "Proposed" in name and r in EXISTING:
+            ok(r in owner, f"{r} on {name} is not an existing part"); continue
         ok(r not in owner, f"{r} is used on {name} and on {owner.get(r)}"); owner[r] = name
     used = set()
     for n, pins in want:
@@ -277,6 +365,16 @@ for k, net in (("DO1", "DO1"), ("DO2", "DO2"), ("DO3", "DO3"), ("FAN", "DO_FAN")
     ok(port["Main_CPU"][pin] == net, f"Main CPU {pin}: firmware {net}, drawing {port['Main_CPU'][pin]}")
 for net, pin in re.findall(r"^ \*   (BT\d)\s+(P[A-E]\d+)", src["Display"], re.M) + [("LCD_EN", "PB5"), ("LCD_RW", "PB6"), ("LCD_RS", "PB7"), ("LCD_CS1", "PC11"), ("LCD_CS2", "PC10"), ("TX", "PA9"), ("RX", "PA10")]:
     ok(port["Display"][pin] == net, f"Display {pin}: firmware {net}, drawing {port['Display'][pin]}")
+# marks on the present sheets, and the CPU pins that the switched-off code uses: must be free
+marks = {(n, c["TEXT"]): r["TEXT"] for n in E for rs in [records(D / f"{n}.SchDoc")] for r in rs if r.get("NAME") == "Proposed" for c in rs if c["RECORD"] == "34" and c["OWNERINDEX"] == r["OWNERINDEX"]}
+for refs, v in (("C17 C21 C25", "10n"), ("R61 R76 R91", "510R/3W pulse-proof"), ("R53 R68 R83", "100R/5W pulse-proof"), ("U19A U19B U19C U19D U19E U19F", "74HCT04"), ("R47", "680R"), ("U15", "turn LED round"),
+                ("R131", "150R"), ("R20 R24 R28 R32 R40", "2.2k"), ("R62 R77 R92", "10k"), ("R63 R78 R93", "2 x 110k/1W in series"), ("R100 R102 R106", "470R 1%"), (" ".join(f"Cp{i}" for i in range(8, 16)), "10n"), ("R7", "to GND, see sheet Proposed_IO")):
+    for q in refs.split():
+        ok([t for (n, c), t in marks.items() if c == q] == ["PROPOSED: " + v], f"{q}: proposed value {[t for (n, c), t in marks.items() if c == q]}")
+ok(len(marks) == 41, f"{len(marks)} proposed marks")
+for n, pins in (("Driver", ("PB13", "PE15")), ("Main_CPU", ("PB12", "PC4"))):
+    for q in pins:
+        ok(not port[n].get(q), f"{n} {q} is not free: {port[n].get(q)}")
 names = {r["NAME"] for r in records(D / "Main_CPU.SchDoc") if r["RECORD"] == "2" and "NAME" in r}
 ok("R\\E\\" in names and "RE" not in names, "MAX485 pin 2 must be RE with a bar (active low)")
 for i in range(8):

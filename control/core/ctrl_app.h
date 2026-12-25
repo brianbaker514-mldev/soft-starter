@@ -23,6 +23,7 @@ typedef struct {
     uint16_t period_us;
     uint8_t blocking_pct[3];  /* share of time a voltage was seen across each SCR pair */
     uint8_t hw_confirmed;     /* BOARD_HW_CONFIRMED */
+    uint8_t hw_trip;          /* hardware trip line active; always 0 without PROPOSED 2 */
 } ctrl_in_t;
 
 typedef struct {

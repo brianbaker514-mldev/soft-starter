@@ -61,6 +61,7 @@ def gate_levels():
     return (int(on(c2 >> 12) and ccer >> 12 & 1), int(on(c2 >> 4) and ccer >> 10 & 1), int(on(c1 >> 12) and ccer >> 6 & 1))
 
 
+wr(GPIOE + 8, 1 << 15)  # trip line healthy; read only by the code of PROPOSED 2
 # boot: run into the main loop
 sp, pc = struct.unpack("<II", mu.mem_read(0x08000000, 8))
 mu.reg_write(UC_ARM_REG_SP, sp)

@@ -29,7 +29,7 @@ static double run(int kind, double alpha, double hz, double amps, double cap_err
     proto_frame_t f;
     uint8_t reply[PROTO_MAX_FRAME];
     meas_cfg_t c = {1, 738, 450, 1200, 1000, 1000, 100, 50};
-    meas_in_t in = {0, 1, 0, 1, 1};
+    meas_in_t in = {0, 1, 0, 1, 1, 0};
     meas_data_t m;
     double v[CH_COUNT] = {0}, sq = 0, ma, dc = 0, k = 0, rc = 0.01 * (1 + cap_error);
     long n, total = ADC_FS * 7 / 10, cnt = 0;

@@ -1,7 +1,10 @@
 """Redraws the photographed schematics as Altium files in hardware/altium.
-RED = not legible, cut off or guessed. GREEN = use by the firmware."""
+RED = not legible, cut off or guessed. GREEN = use by the firmware. PURPLE = proposed change.
+
+The sheets Proposed_* show circuits that are NOT on the board (docs/IMPROVEMENTS.md). They are in
+their own project, so that FSD_MainBoard still describes the real board."""
 import pathlib
-from schdoc import BLACK, GREEN, NAVY, RED, Sheet
+from schdoc import BLACK, GREEN, NAVY, PURPLE, RED, Sheet
 
 OUT = pathlib.Path(__file__).resolve().parents[1] / "hardware/altium"
 VAA, VBB = "VAA(+3.3V)", "VBB(+3.3V)"
@@ -175,6 +178,12 @@ def swd(s, ref, x, y, nets, col=None):
 def title(s, x, y, t, sub=()):
     s.text(x, y, t, BLACK, 3)
     s.note(x, y - 22, ["RED = not readable, cut off or guessed: check on the real board.   GREEN = use by the firmware."] + list(sub), RED)
+    s.text(x, y - 36, "PURPLE = PROPOSED value, not on the board yet. See the sheets Proposed and docs/IMPROVEMENTS.md.", PURPLE, 2)
+
+
+def free_pin(s, at, key, side, t):
+    """marks a free CPU pin that a proposed circuit uses"""
+    s.text(at[key][0] + side * 26, at[key][1] - 5, "PROPOSED: " + t, PURPLE, just=2 if side < 0 else 0)
 
 
 # ================================================================== Driver
@@ -188,6 +197,7 @@ def driver():
           "PB10": "blocking voltage A, low = present", "PB11": "mains sync A (EXTI11)",
           "PE10": "gate C (TIM1_CH2N), low = on", "PE12": "gate B (TIM1_CH3N), low = on", "PE14": "gate A (TIM1_CH4), low = on"}
     at = mcu(s, "U32", 760, 1400, nets, fw, ("PB12",))
+    free_pin(s, at, "PB13", -1, "GATE_PUMP, gate enable"); free_pin(s, at, "PE15", 1, "TRIP_N, hardware trip (TIM1_BKIN)")
     pin_led(s, at["PB12"], -1, ("R108", "1K", RED), ("D21", "LED", RED), 260)
     s.text(220, at["PB12"][1] - 5, "status LED", GREEN, just=2)
     clock_reset(s, at, "AX_", VBB, dict(c1=("C33", "22p", RED), c2=("C34", "22p", RED), xtal=("Y2", "8M", None), rosc=("R107", "1M", RED),
@@ -211,6 +221,7 @@ def driver():
 # ================================================================== Main CPU
 def main_cpu():
     s = Sheet("Main CPU - measurement", "A2", "1")
+    s.proposed = {"R7": "to GND, see sheet Proposed_IO"}
     title(s, 60, 1520, "Main CPU (measurement)")
     nets = {"PC0": "AI_IA", "PC1": "AI_IB", "PC2": "AI_IC", "PC3": "AI_UC", "PC6": "?DI_2", "PC8": "?DI_3", "PC10": "LCD_TX", "PC11": "LCD_RX",
             "PD0": "DO1", "PD2": "DO2", "PD4": "DO3", "PD8": "Temp_Relay_IN", "PD10": "DO_FAN", "PD15": "DI_1",
@@ -224,6 +235,7 @@ def main_cpu():
           "PA8": "MAX485 direction, held low: receive only", "PA9": "to MAX485; no software function yet", "PA10": "from MAX485; no software function yet", "PA11": "no function", "PA12": "no function", "PB6": "to EEPROM AT24C08; no software function yet", "PB7": "to EEPROM AT24C08; no software function yet",
           "PA13": "label cut off, fixed by the chip", "PA14": "label cut off, fixed by the chip"}
     at = mcu(s, "U1", 420, 1400, nets, fw, ("PE2",), None)
+    free_pin(s, at, "PB12", -1, "HEALTHY, hardware trip"); free_pin(s, at, "PC4", 1, "AI_NTC, heatsink temperature")
     pin_led(s, at["PE2"], 1, ("R14", "1K", None), ("D4", "LED", None)); s.text(at["PE2"][0] + 262, at["PE2"][1] - 5, "status LED", GREEN)
     for k in ("OSC_IN", "OSC_OUT", "BOOT0", "NRST", "VREF-", "VREF+", "VDD_1", "VDD_2", "VDD_3", "VDD_4", "VDD_5", "VDDA"):
         x, y = at[k]; s.wire((x, y), (x - 70, y))
@@ -329,6 +341,8 @@ def inverter(s, ref, x, y, a, b):
 
 def driver_circuit():
     s = Sheet("Driving circuit", "A2", "6")
+    s.proposed = {**{c: "10n" for c in ("C17", "C21", "C25")}, **{x: "510R/3W pulse-proof" for x in ("R61", "R76", "R91")},
+                  **{x: "100R/5W pulse-proof" for x in ("R53", "R68", "R83")}, **{"U19" + k: ("74HCT04", -40, -14) if k in "ACE" else "74HCT04" for k in "ABCDEF"}}
     title(s, 60, 1520, "Driving circuit (gate drive)")
     n = lambda *a: [str(v) for v in a]
     for i, (p, u, inv, r, c, d, j) in enumerate((
@@ -387,6 +401,7 @@ def driver_circuit():
 # ================================================================== Input / output
 def io():
     s = Sheet("Input-output circuit", "A2", "3")
+    s.proposed = {"R47": ("680R", -100, 12), "U15": ("turn LED round", -70, 0), "R131": "150R", **{x: ("2.2k", 0, -9) for x in ("R20", "R24", "R28", "R32", "R40")}}
     title(s, 60, 1520, "Input-output circuit")
     # heatsink switches
     P = s.opto("U15", "PC817", 240, 1330, ledup=True, col=RED)
@@ -492,6 +507,7 @@ def io():
 # ================================================================== Detecting
 def detecting():
     s = Sheet("Detecting circuit", "A3", "4")
+    s.proposed = {**{x: "10k" for x in ("R62", "R77", "R92")}, **{x: "2 x 110k/1W in series" for x in ("R63", "R78", "R93")}}
     title(s, 50, 1070, "Detecting circuit")
     for i, (p, a, b, r, rk) in enumerate((("A", "U20", "U21", "R62", "R63"), ("B", "U25", "U26", "R77", "R78"), ("C", "U30", "U31", "R92", "R93"))):
         y = 900 - 270 * i
@@ -524,6 +540,7 @@ def detecting():
 # ================================================================== Analog input
 def analog():
     s = Sheet("Analog input", "A2", "5")
+    s.proposed = {**{x: ("470R 1%", 0, -46) for x in ("R100", "R102", "R106")}, **{f"Cp{i}": "10n" for i in range(8, 16)}}
     title(s, 60, 1520, "Analog input")
 
     def tail(x, y, dr, r, c, net, bad=None):
@@ -646,7 +663,173 @@ def display():
     return s
 
 
-SHEETS = {"Main_CPU": main_cpu, "Driver": driver, "Driver_Circuit": driver_circuit, "Input_Output": io, "Detecting": detecting, "Analog_Input": analog, "Display": display}
+# ================================================================== proposed circuits (NOT on the board)
+class New:
+    """short forms for the proposed sheets; new parts have purple names, existing parts blue ones"""
+    def __init__(self, s): self.s = s
+
+    def two(self, kind, ref, val, x, y, o="h", old=False, **k): self.s.two(kind, ref, val, x, y, o, None if old else PURPLE, **k)
+
+    def left(self, x, y, t, to):  # net name at the left end of a wire
+        self.s.wire((x, y), (to, y)); self.s.net(x + 2, y, t)
+
+    def right(self, x, y, t, to):
+        self.s.wire((x, y), (to, y)); self.s.net(x + 8, y, t)
+
+    def down(self, kind, ref, val, x, y, end="gnd", old=False, **k):
+        """part hanging on a wire at (x, y), other end to ground or a supply"""
+        self.s.wire((x, y), (x, y - 10)); self.two(kind, ref, val, x, y - 30, "v", old, **k)
+        self.s.arrow(x, y - 50) if end == "gnd" else self.s.pw(x, y - 50, end, 3)
+
+    def bat54s(self, ref, x, y, up):
+        """clamp at (x, y): 1 to ground, 2 to the supply, 3 = signal"""
+        self.s.wire((x, y), (x, y - 10)); self.two("DIODE", ref + "A", "BAT54S 1-3", x, y - 30, "u", nums=("1", "3")); self.s.arrow(x, y - 50)
+        self.s.wire((x, y), (x, y + 10)); self.two("DIODE", ref + "B", "BAT54S 3-2", x, y + 30, "u", nums=("3", "2")); self.s.pw(x, y + 50, up)
+
+    def head(self, x, y, t, sub=()):
+        self.s.text(x, y, t, PURPLE, 2)
+        for i, l in enumerate(sub): self.s.text(x, y - 15 - 14 * i, l, BLACK, 4)
+
+
+def new_sheet(name, num):
+    s = Sheet(name, "A2", num)
+    s.text(60, 1520, "PROPOSED - NOT ON THE PRESENT BOARD", PURPLE, 3)
+    s.text(60, 1500, "Calculated, not built and not tested on hardware. Purple names: new parts. Blue names: existing parts with a new value or connection. Details: docs/IMPROVEMENTS.md.", PURPLE, 2)
+    return s, New(s)
+
+
+def proposed_gate():
+    s, n = new_sheet("PROPOSED - gate enable, trip, gate drive", "P1")
+    # ---- 1 gate enable
+    n.head(60, 1460, "1. INDEPENDENT GATE ENABLE   (code: PROPOSED 1)", ["The optotriacs get supply only while the Driver CPU sends a square wave AND the emergency stop is closed."])
+    y = 1290
+    n.left(70, y, "GATE_PUMP", 170); s.text(70, y - 34, "Driver CPU U32 pin 52, PB13", GREEN)
+    n.two("CAP", "C901", "220n", 190, y); s.wire((210, y), (290, y)); s.wire((260, y), (260, y - 10))
+    n.two("DIODE", "D901A", "BAT54S 1-3", 260, y - 30, "u", nums=("1", "3")); s.arrow(260, y - 50)
+    n.two("DIODE", "D901B", "BAT54S 3-2", 310, y, nums=("3", "2")); s.wire((330, y), (510, y))
+    n.down("CAP", "C902", "470n", 380, y); n.down("RES", "R901", "100k", 450, y); n.two("RES", "R902", "47k", 530, y)
+    s.wire((550, y), (580, y)); s.bjt("Q901", "S8050", 600, y, col=PURPLE); s.arrow(610, y - 20)
+    s.wire((610, y + 20), (610, y + 60), (630, y + 60)); n.two("RES", "R903", "10k", 650, y + 60); s.wire((670, y + 60), (740, y + 60))
+    s.pmos("Q902", "AO3401A", 760, y + 60, PURPLE); s.wire((700, y + 60), (700, y + 70)); n.two("RES", "R904", "10k", 700, y + 90, "v")
+    s.wire((700, y + 110), (700, y + 120)); s.wire((770, y + 80), (770, y + 120)); s.wire((700, y + 120), (840, y + 120))
+    n.two("NO", "K901A", "E-stop relay, contact 1", 860, y + 120); s.wire((880, y + 120), (960, y + 120)); s.pw(960, y + 120, "+5V", 0)
+    s.text(985, y + 92, "+12V together with circuit 3", BLACK, 4)
+    s.wire((770, y + 40), (770, y + 10), (960, y + 10)); s.net(890, y + 10, "GATE_V"); n.down("RES", "R905", "4.7k", 830, y + 10)
+    s.text(890, y - 8, "to U16.1, U22.1, U27.1 and C15, C19, C23", BLACK, 4); s.text(890, y - 22, "REMOVE their direct connection to +5V", PURPLE, 4)
+    # ---- 2 hardware trip
+    n.head(60, 1150, "2. HARDWARE OVERCURRENT TRIP   (code: PROPOSED 2)", ["Switches the gates off without program and without the display bus, at about 640 A peak.", "Needs R100, R102, R106 = 470 Ohm and Cp11, Cp12, Cp15 = 10n (code: PROPOSED 5)."])
+    for i, (p, a, b, c, pin) in enumerate((("A", "5", "4", "2", "15, PC0"), ("B", "7", "6", "1", "16, PC1"), ("C", "9", "8", "14", "17, PC2"))):
+        y = 1050 - 110 * i
+        n.left(70, y, "AI_I" + p, 180); n.two("RES", f"R{911 + i}", "1k", 200, y); s.wire((220, y), (350, y)); n.down("CAP", f"C{911 + i}", "1n", 270, y)
+        s.wire((320, y + 20), (350, y + 20)); s.net(320, y + 20, "I_LIM"); s.comparator("U901" + p, "LM339", 390, y + 10, a, b, c, PURPLE); s.wire((430, y + 10), (480, y + 10))
+    s.wire((480, 1060), (480, 750)); s.wire((480, 750), (620, 750)); s.net(560, 750, "TRIP_N"); s.text(625, 745, "Driver CPU U32 pin 46, PE15", GREEN)
+    n.left(70, 750, "HEALTHY", 360); s.text(70, 734, "Main CPU U1 pin 51, PB12", GREEN); n.two("RES", "R914", "1k", 380, 750); s.wire((400, 750), (480, 750)); n.down("RES", "R915", "10k", 480, 750)
+    s.wire((600, 1050), (600, 1060)); s.pw(600, 1060, VAA); n.two("RES", "R916", "3.3k", 600, 1030, "v"); s.wire((600, 1010), (600, 990)); s.wire((600, 1000), (740, 1000)); s.net(690, 1000, "I_LIM")
+    n.two("RES", "R917", "10k", 600, 970, "v"); s.arrow(600, 950); n.down("CAP", "C914", "10n", 670, 1000); s.text(745, 995, "2.48 V", BLACK, 4)
+    s.comparator("U901D", "LM339", 660, 890, "11", "10", "13", PURPLE); s.wire((620, 900), (600, 900)); s.arrow(600, 900, 2); s.wire((620, 880), (560, 880)); s.net(562, 880, "I_LIM"); s.text(710, 885, "not used", BLACK, 4)
+    s.box("LM339", "U901E", "LM339 supply", 840, 1050, 60, 60, [("3", "V+", 15), ("12", "GND", 45)], col=PURPLE)
+    s.wire((820, 1035), (790, 1035), (790, 1050)); s.pw(790, 1050, "+5V"); s.wire((820, 1005), (790, 1005), (790, 995)); s.arrow(790, 995)
+    s.pw(960, 1050, "+5V"); s.wire((960, 1050), (960, 1040)); n.two("CAP", "C915", "100n", 960, 1020, "v"); s.arrow(960, 1000)
+    # ---- ADC clamps
+    n.head(60, 660, "2b. PROTECTION OF THE ADC PINS", ["Cut the track between the filter capacitor and the CPU pin and insert this."])
+    for i, (net, r, d, pin) in enumerate((("AI_IA", "R921", "D921", "U1 pin 15, PC0"), ("AI_IB", "R922", "D922", "U1 pin 16, PC1"), ("AI_IC", "R923", "D923", "U1 pin 17, PC2"))):
+        x = 70 + 330 * i; y = 540
+        n.left(x, y, net, x + 60); n.two("RES", r, "1k", x + 80, y); s.wire((x + 100, y), (x + 230, y)); n.bat54s(d, x + 140, y, VAA)
+        s.net(x + 180, y, "ADC_" + net[-2:]); s.text(x + 180, y - 16, pin, GREEN)
+    # ---- 3 gate drive
+    n.head(1160, 1460, "3. NEW GATE DRIVE, next board revision   (no new code, pin LOW = SCR on)", ["16 mA instead of about 10 mA for the optotriacs, no switch-off delay. GATE_V is then +12V.", "REMOVE: U19B, U19D, U19F, R58, R73, R88, D12, D16, D20, C17, C21, C25, R59, R74, R89.", "Connect the unused inputs U19 pins 3, 9, 13 to GND."])
+    for i, (p, pin, k) in enumerate((("A", "2", "U18"), ("B", "6", "U24"), ("C", "10", "U29"))):
+        y = 1260 - 170 * i
+        n.left(1170, y, f"U19_{pin}", 1260); s.text(1170, y - 16, f"U19 pin {pin}", BLACK, 4); n.two("RES", f"R{931 + 3 * i}", "2.2k", 1280, y); s.wire((1300, y), (1390, y))
+        n.down("RES", f"R{932 + 3 * i}", "10k", 1340, y); s.bjt(f"Q{931 + i}", "S8050", 1410, y, col=PURPLE); s.arrow(1420, y - 20)
+        s.wire((1420, y + 20), (1420, y + 40), (1450, y + 40)); n.two("RES", f"R{933 + 3 * i}", "510R", 1470, y + 40); s.wire((1490, y + 40), (1600, y + 40)); s.net(1545, y + 40, f"{k}_2")
+        s.text(1605, y + 35, f"{k} pin 2, cathode of the last LED, phase {p}", BLACK, 4)
+    s.note(1160, 780, ["BEFORE YOU USE THESE CIRCUITS", "1. Build and test them with 12 V only, gate leads disconnected (guide, stage 5).", "2. Then remove the // of the blocks with the same number in the program.",
+                       "3. Circuit 2 without its hardware blocks every start (PE15 low). That is intended.", "4. The pin numbers of new parts are the usual ones. Compare them with the data sheet of your part.",
+                       "5. R903 and R904 divide the gate voltage: -2.5 V with +5V, -6 V with +12V. Both are right for the AO3401A."], PURPLE)
+    return s
+
+
+def proposed_io():
+    s, n = new_sheet("PROPOSED - power, contactor, inputs", "P2")
+    # ---- 4 power side
+    n.head(60, 1460, "4. FUSES AND VARISTORS   (no code)", ["aR fuse: I2t below the SCR module, but it must carry the start current. Choose after the SCR type is known. Use 1600 V SCRs."])
+    for i, (l, k) in enumerate((("L1", "KA-"), ("L2", "KB-"), ("L3", "KC-"))):
+        y = 1390 - 60 * i
+        n.left(70, y, l, 120); n.two("FUSE", f"F{901 + i}", "gG, cable", 140, y); s.wire((160, y), (220, y)); n.two("NO", "KM1" + "ABC"[i], "contactor", 240, y)
+        s.wire((260, y), (320, y)); n.two("FUSE", f"F{904 + i}", "aR, SCR", 340, y); s.wire((360, y), (660, y)); s.net(600, y, k); s.text(665, y - 5, "to the SCR pair", BLACK, 4)
+    for x, ref, a, b in ((430, "RV901", 1390, 1330), (490, "RV902", 1330, 1270)):
+        s.wire((x, a), (x, a - 10)); n.two("MOV", ref, "S20K510", x, a - 30, "v"); s.wire((x, b + 10), (x, b))
+    # L3-L1 passes over L2 without contact
+    s.wire((560, 1390), (560, 1360)); n.two("MOV", "RV903", "S20K510", 560, 1300, "v"); s.wire((560, 1360), (560, 1320)); s.wire((560, 1280), (560, 1270))
+    # ---- 5 contactor
+    n.head(60, 1200, "5. EMERGENCY STOP AND CONTACTOR FEEDBACK   (code: PROPOSED 3)", ["The motor stops without any CPU. A welded contactor is detected. For more safety: a second contactor in series."])
+    y = 1110
+    n.left(70, y, "L_CTRL", 130); n.two("FUSE", "F907", "2A", 150, y); n.right(170, y, "K12", 230); s.text(236, y - 5, "relay DO1", BLACK, 4)
+    n.left(310, y, "K14", 350); n.two("NO", "K901B", "E-stop, contact 2", 370, y); s.wire((390, y), (500, y))
+    s.box("COIL", "KM1", "contactor coil", 520, y + 10, 60, 40, [("A1", "A1", 10)], [("A2", "A2", 10)], col=PURPLE); s.wire((600, y), (720, y)); s.net(670, y, "N_CTRL")
+    s.wire((490, y), (490, y - 70), (500, y - 70)); n.two("RES", "R941", "100R/2W", 520, y - 70); s.wire((540, y - 70), (560, y - 70)); n.two("CAP", "C941", "0.1u X2", 580, y - 70); s.wire((600, y - 70), (630, y - 70), (630, y))
+    y = 980
+    s.wire((130, y), (150, y)); s.pw(130, y, "+12V", 2); n.two("NO", "KM1D", "auxiliary contact", 170, y); n.right(190, y, "P_IN2", 280); s.text(286, y - 5, "P3 pin 2 (DI_2). +12V: P3 pin 6", BLACK, 4)
+    # ---- 6 temperature
+    n.head(60, 920, "6. HEATSINK TEMPERATURE", ["Thermostats that OPEN at 80 C, in series (code: PROPOSED 4). J2 and J3 stay empty. A broken wire is detected.", "Sensor (code: PROPOSED 6). First check that U1 pin 33 is not AI_Input."])
+    P = s.opto("U15", "PC817", 270, 810)
+    s.wire((150, 820), P["A"]) ; s.wire((110, 820), (90, 820)); s.pw(90, 820, "+5V", 2); n.two("RES", "R47", "680R", 130, 820, old=True)
+    s.wire(P["K"], (230, 750)); s.wire((230, 750), (250, 750))
+    for i in range(3):
+        n.two("NC", f"S{901 + i}", "80 C", 270 + 70 * i, 750); s.wire((290 + 70 * i, 750), (320 + 70 * i, 750))
+    s.arrow(460, 750, 0); s.text(236, 722, "outside the board, connected to J1", BLACK, 4)
+    s.wire(P["C"], (400, 820)); s.net(312, 820, "Temp_Relay_IN"); s.text(405, 815, "PD8 (R48 unchanged)", GREEN); s.wire(P["E"], (320, 800), (320, 790)); s.arrow(320, 790)
+    s.pw(600, 830, VAA); s.wire((600, 830), (600, 820)); n.two("RES", "R942", "10k 1%", 600, 800, "v"); s.wire((600, 780), (600, 760)); s.wire((600, 770), (740, 770)); s.net(690, 770, "AI_NTC")
+    n.two("NTC", "RT901", "10k B3950", 600, 740, "v"); s.arrow(600, 720); n.down("CAP", "C942", "100n", 670, 770); s.text(690, 752, "Main CPU U1 pin 33, PC4", GREEN)
+    # ---- 7 interlock and fan
+    n.head(60, 670, "7. EARTH FAULT, MOTOR TEMPERATURE, FAN", ["The healthy contacts are in series with the external interlock: shown as E16 (no new code). Fan alarm: PROPOSED 8."])
+    y = 600; s.wire((130, y), (150, y)); s.pw(130, y, "+12V", 2)
+    for i, (ref, t) in enumerate((("K902", "earth-leakage relay"), ("K903", "motor PTC relay"), ("K904", "external interlock"))):
+        n.two("NO", ref, t, 170 + 130 * i, y); s.wire((190 + 130 * i, y), (280 + 130 * i, y))
+    s.net(490, y, "P_IN1"); s.text(546, y - 5, "P3 pin 1", BLACK, 4)
+    y = 540; s.wire((130, y), (150, y)); s.pw(130, y, "+12V", 2); n.two("NO", "K905", "fan alarm, closed = fan turns", 170, y); s.wire((190, y), (410, y)); s.net(360, y, "P_IN4"); s.text(416, y - 5, "P3 pin 4", BLACK, 4)
+    s.text(560, 535, "Phase voltages: connect", BLACK, 4); n.left(560, 510, "N2", 620); s.wire((620, 510), (640, 510)); n.two("FUSE", "JP901", "link, 0R", 660, 510); n.right(680, 510, "N", 720)
+    for i in range(5):
+        x = 80 + 120 * i; s.wire((x, 440), (x + 50, 440)); s.net(x, 440, f"DI_{i + 1}"); n.down("CAP", f"C{951 + i}", "100n", x + 50, 440)
+    s.text(70, 465, "Input filters, for long wires:", BLACK, 4)
+    # ---- 8 supply
+    n.head(1000, 1460, "8. SUPPLY AND RESET   (no code)")
+    y = 1400; s.wire((1020, y), (1060, y)); s.net(1022, y, "PWR_IN"); s.text(1022, y - 34, "P_Power1 pin 2", BLACK, 4); n.two("FUSE", "F908", "1A slow", 1080, y); s.wire((1100, y), (1140, y))
+    n.two("DIODE", "D_Power1", "", 1160, y, old=True); s.wire((1180, y), (1400, y)); s.pw(1400, y, "+12V", 0)
+    s.wire((1230, y), (1230, y - 10)); n.two("TVS", "D941", "SMBJ15A", 1230, y - 30, "u", nums=("A", "K")); s.arrow(1230, y - 50); n.down("CAPP", "Cp941", "470u/25V", 1320, y)
+    s.pw(1520, y, "+5V"); s.wire((1520, y), (1520, y - 10)); n.two("TVS", "D942", "SMBJ5.0A", 1520, y - 30, "u", nums=("A", "K")); s.arrow(1520, y - 50)
+    for i, (sup, net, t) in enumerate(((VAA, "NRST", "Main CPU U1 pin 14"), (VBB, "AX_NRST", "Driver CPU U32 pin 14"))):
+        x = 1680 + 250 * i
+        s.box("TLV803S", f"U{902 + i}", "TLV803S 2.93V", x, 1410, 70, 60, [("3", "VDD", 15), ("1", "GND", 45)], [("2", "RST", 15)], col=PURPLE)
+        s.wire((x - 20, 1395), (x - 30, 1395), (x - 30, 1420)); s.pw(x - 30, 1420, sup); s.wire((x - 20, 1365), (x - 30, 1365), (x - 30, 1355)); s.arrow(x - 30, 1355)
+        s.wire((x + 90, 1395), (x + 150, 1395)); s.net(x + 95, 1395, net); s.text(x + 60, 1422, t, GREEN)
+    # ---- 9 RS-485
+    n.head(1000, 1270, "9. RS-485   (code: PROPOSED 7)", ["The bus stays free during reset. For long cables also an isolated supply (B0505S) for the MAX485."])
+    P = s.opto("U4", "", 1220, 1170); s.wire((1140, 1180), P["A"]); s.pw(1140, 1180, VAA, 2); s.wire(P["K"], (1170, 1160)); n.two("RES", "R9", "510", 1150, 1160, old=True); n.left(1040, 1160, "485_DIR", 1130)
+    s.wire(P["C"], (1300, 1180), (1300, 1200)); s.pw(1300, 1200, "+5V"); s.wire(P["E"], (1420, 1160)); s.net(1340, 1160, "RE_DE"); n.down("RES", "R7", "4.7K", 1320, 1160, old=True); s.text(1425, 1155, "MAX485 U3 pins 2 and 3", BLACK, 4)
+    s.text(1040, 1124, "HIGH = receive (reversed)", GREEN)
+    n.left(1640, 1190, "MOD+", 1860); n.left(1640, 1110, "MOD-", 1860); s.wire((1720, 1190), (1720, 1180)); n.two("RES", "R951", "120R", 1720, 1160, "v"); s.wire((1720, 1140), (1720, 1110))
+    s.box("SM712", "D943", "SM712", 1880, 1200, 60, 100, [("1", "A", 10), ("2", "B", 90)], [("3", "GND", 50)], col=PURPLE); s.wire((1960, 1150), (1980, 1150)); s.arrow(1980, 1150, 0)
+    s.text(1640, 1066, "R951 with a jumper: fit it only at the two ends of the cable", BLACK, 4)
+    # ---- 10 display cable
+    n.head(1000, 1050, "10. DISPLAY CABLE   (no code)", ["Shielded, below 2 m. The same parts are needed at the display board."])
+    for i, (net, pin, r, d) in enumerate((("LCD_TX", "2", "R952", "D944"), ("LCD_RX", "3", "R953", "D945"))):
+        x = 1020 + 420 * i; y = 970
+        n.left(x, y, net, x + 80); n.two("RES", r, "100R", x + 100, y); s.wire((x + 120, y), (x + 300, y)); s.net(x + 220, y, "CON_LCD1_" + pin)
+        s.wire((x + 170, y), (x + 170, y - 10)); n.two("TVS", d, "PESD5V0S1BA", x + 170, y - 30, "u"); s.arrow(x + 170, y - 50)
+    # ---- 11 analog input
+    n.head(1000, 870, "11. ANALOG INPUT AI+   (no code, the input has no function yet)")
+    n.left(1020, 790, "AI+", 1080); n.down("RES", "R131", "150R 1%", 1080, 790, old=True); s.text(1020, 712, "20 mA = 3.0 V", BLACK, 4)
+    n.left(1240, 790, "AI_Input", 1310); n.two("RES", "R954", "1k", 1330, 790); s.wire((1350, 790), (1500, 790)); n.bat54s("D946", 1400, 790, VAA); s.net(1440, 790, "ADC_AI"); s.text(1505, 785, "CPU pin of AI_Input", BLACK, 4)
+    s.note(1000, 660, ["NOT DRAWN", "Bypass contactor: possible with DO2 and a feedback contact at DI_3, but there is NO code for it yet.", "Changed values of existing parts (C17, R61, R53, R20, R62, R100, Cp8 to Cp15 and others) are",
+                       "marked PROPOSED directly on the sheets of the present board."], PURPLE)
+    s.note(1000, 580, ["DANGER", "Circuits 4 and 5, and everything at the SCRs, are at MAINS voltage. A qualified person must design and check them.", "An open current transformer makes a dangerous voltage: short it before you unplug it."], RED)
+    return s
+
+
+SHEETS = {"Main_CPU": main_cpu, "Driver": driver, "Driver_Circuit": driver_circuit, "Input_Output": io, "Detecting": detecting, "Analog_Input": analog, "Display": display,
+          "Proposed_Gate": proposed_gate, "Proposed_IO": proposed_io}
 
 
 def project(path, docs):
@@ -659,7 +842,10 @@ def project(path, docs):
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for n, f in SHEETS.items():
-        f().save(OUT / f"{n}.SchDoc")
-    project(OUT / "FSD_MainBoard.PrjPcb", [n for n in SHEETS if n != "Display"])
+        sheet = f()
+        assert sheet.marked == set(sheet.proposed), set(sheet.proposed) - sheet.marked
+        sheet.save(OUT / f"{n}.SchDoc")
+    project(OUT / "FSD_MainBoard.PrjPcb", [n for n in SHEETS if n != "Display" and "Proposed" not in n])
     project(OUT / "FSD_Display.PrjPcb", ["Display"])
+    project(OUT / "FSD_Proposed.PrjPcb", [n for n in SHEETS if "Proposed" in n])
     print("written to", OUT)

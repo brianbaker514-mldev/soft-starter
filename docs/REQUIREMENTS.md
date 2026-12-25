@@ -47,9 +47,11 @@ hardware, and no requirement is closed until its test in section 7 has been done
 | E16 | Interlock | DI1 open, if enabled | |
 | E17 | Unbalance | Limit, above 20 % current | 1 s |
 | E18 | No current | Below 5 % after the ramp | 1 s |
+| E19 | Contactor | Feedback contact differs from DO1 (code PROPOSED 3, switched off) | 0.2 / 0.5 s |
+| E20 | Hardware trip | Trip line low (code PROPOSED 2, switched off) | |
 
 Every fault turns the gates off, opens DO1 and needs a manual reset, which is refused
 while the cause is still present.
 
 Not implemented (optional in the specification): soft stop, remote control, bypass
-control, analogue heatsink temperature.
+control. Analogue heatsink temperature: code PROPOSED 6, switched off.

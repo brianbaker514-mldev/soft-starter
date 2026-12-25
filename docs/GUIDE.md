@@ -385,6 +385,8 @@ Read the code, find the cause, **then** reset with 确认. 条件不满足 means
 | E16 | 外部联锁断开 | contact at DI_1 |
 | E17 | 电流不平衡 | one SCR of a pair does not fire, motor winding |
 | E18 | 未检测到电流 | contactor open, motor not connected, current transformer not connected |
+| E19 | 接触器故障 | only with PROPOSED 3: contactor welded or not closed, emergency stop pressed |
+| E20 | 硬件保护动作 | only with PROPOSED 2: current above about 640 A peak, Main CPU stopped, wire of `TRIP_N` broken |
 
 ## Wrong behaviour without a fault code
 
@@ -402,6 +404,8 @@ Read the code, find the cause, **then** reset with 确认. 条件不满足 means
 ## After successful tests
 
 The device still has weak points that no test shows. `IMPROVEMENTS.md` lists them, with the parts, values and pins to change.
+The new circuits are drawn on pages 8 and 9 of `hardware/FSD_schematics.pdf`. Their code is already in the project, switched off
+with `//`: see Part 5 of `IMPROVEMENTS.md`.
 
 ## Questions
 

@@ -375,6 +375,18 @@ int main(void)
     leak = 0;
     CHECK(ctrl.cfg.last_fault[0] == FLT_SCR_SHORT && ctrl.cfg.last_fault[1] == FLT_OVERLOAD);
 
+    puts("inputs of the proposed circuits");
+    make_ready(); start_to(ST_STARTING, 300); run(500); cin.hw_trip = 1; CHECK(expect_fault(FLT_HW_TRIP, 50) <= 1);
+    press(KEY_OK); run(300); CHECK(ctrl.state == ST_FAULT && (ctrl.inhibit & INH_HW_TRIP)); /* still active: no reset */
+    cin.hw_trip = 0;
+    make_ready(); cin.hw_trip = 1; run(300); CHECK(ctrl.state == ST_INHIBITED); cin.hw_trip = 0;
+    make_ready(); start_to(ST_RUNNING, 40000); min_.contactor = CONTACTOR_NOT_CLOSED; expect_fault(FLT_CONTACTOR, 400);
+    min_.contactor = CONTACTOR_OK;
+    make_ready(); min_.contactor = CONTACTOR_WELDED; run(400);
+    CHECK(ctrl.state == ST_INHIBITED && (ctrl.inhibit & INH_CONTACTOR) && !meas.out.healthy && meas.out.fault);
+    press(KEY_START); run(300); CHECK(!ctrl.gate.enable);
+    min_.contactor = CONTACTOR_OK;
+
     puts("resets");
     make_ready(); start_to(ST_RUNNING, 40000);
     sess = ctrl.cfg.session;

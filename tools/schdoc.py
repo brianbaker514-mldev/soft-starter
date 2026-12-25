@@ -5,6 +5,7 @@ import struct
 
 NAVY, MAROON, RED, GREEN, BLACK = 0x800000, 0x000080, 0x0000FF, 0x007000, 0
 YELLOW = 0xB0FFFF
+PURPLE = 0xC000A0  # proposed changes
 SIZES = {"A3": (1, 1550, 1110), "A2": (2, 2230, 1570)}
 
 
@@ -79,6 +80,7 @@ class Sheet:
     def __init__(self, title, size="A3", number=""):
         self.title, self.style = title, SIZES[size]
         self.rec, self.n, self.owner = [], 0, None
+        self.proposed, self.marked = {}, set()  # reference -> proposed value or (value, dx, dy); those already drawn
         fonts = [(10, 0), (10, 1), (18, 1), (12, 0)]
         f = "".join(f"|SIZE{i}={s}|FONTNAME{i}=Times New Roman" + (f"|BOLD{i}=T" if b else "") for i, (s, b) in enumerate(fonts, 1))
         self.rec.append(f"|RECORD=31|FONTIDCOUNT={len(fonts)}{f}|USEMBCS=T|ISBOC=T|HOTSPOTGRIDON=T|HOTSPOTGRIDSIZE=4"
@@ -86,7 +88,7 @@ class Sheet:
                         f"|AREACOLOR=16317695|SNAPGRIDON=T|SNAPGRIDSIZE=10|VISIBLEGRIDON=T|VISIBLEGRIDSIZE=10"
                         f"|CUSTOMX=1500|CUSTOMY=950|CUSTOMXZONES=6|CUSTOMYZONES=4|CUSTOMMARGINWIDTH=20|DISPLAY_UNIT=4"
                         f"|REFERENCEZONESON=T")
-        for k, v in (("Title", title), ("SheetNumber", number), ("Revision", "redrawn from photos")):
+        for k, v in (("Title", title), ("SheetNumber", number), ("Revision", "Proposal" if title.startswith("PROPOSED") else "Redrawn from photographs")):
             self.add(41, f"|OWNERPARTID=-1|COLOR=8388608|FONTID=1|ISHIDDEN=T|TEXT={v}|NAME={k}")
 
     def add(self, typ, body, own=True):
@@ -139,6 +141,10 @@ class Sheet:
         a = f"|OWNERPARTID=-1|COLOR={NAVY if col is None else col}|FONTID=1"
         self.add(34, f"{a}|LOCATION.X={rx}|LOCATION.Y={ry}|TEXT={ref}|NAME=Designator|READONLYSTATE=1")
         self.add(41, f"{a}|LOCATION.X={vx}|LOCATION.Y={vy}|TEXT={val}|NAME=Comment")
+        if ref in self.proposed:
+            self.marked.add(ref)
+            t, dx, dy = (self.proposed[ref], 0, 0) if isinstance(self.proposed[ref], str) else self.proposed[ref]
+            self.add(41, f"|OWNERPARTID=-1|COLOR={PURPLE}|FONTID=1|LOCATION.X={vx + dx}|LOCATION.Y={vy - 11 + dy}|TEXT=PROPOSED: {t}|NAME=Proposed")
         self.rec.append(f"|RECORD=44|OWNERINDEX={self.owner}")
         self.owner = None
 
@@ -192,6 +198,16 @@ class Sheet:
             L((-4, -7), (-4, 7), (4, 7), (4, -7), (-4, -7))
         elif kind == "IND":
             L((-10, 0), (-8, 4), (-6, 0), (-4, 4), (-2, 0), (0, 4), (2, 0), (4, 4), (6, 0), (8, 4), (10, 0))
+        elif kind == "FUSE":
+            a, b = T(-10, -4), T(10, 4)
+            self.rect(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])); L((-10, 0), (10, 0))
+        elif kind in ("MOV", "NTC"):
+            a, b = T(-10, -4), T(10, 4)
+            self.rect(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])); L((-10, -9), (-6, -9), (7, 9))
+        elif kind == "NO":  # contact, closes when operated
+            L((-10, 0), (-6, 0), (7, 8)); L((6, 0), (10, 0))
+        elif kind == "NC":  # contact, opens when operated
+            L((-10, 0), (-6, 0), (8, 5)); L((6, 0), (10, 0)); L((6, 0), (6, 7))
         elif kind == "SW-PB":
             L((-10, 0), (-7, 0)); L((7, 0), (10, 0)); self.circle(*T(-5, 0), 2); self.circle(*T(5, 0), 2)
             L((-8, 5), (8, 5), w=2); L((0, 5), (0, 9))
@@ -285,6 +301,23 @@ class Sheet:
         self.pin(x + m * 10, y + 10, 1, 10, "E" if pnp else "C", show=0)
         self.pin(x + m * 10, y - 10, 3, 10, "C" if pnp else "E", show=0)
         self.end(ref, val, x + 14, y + 4, x + 14, y - 8, col)
+
+    def pmos(self, ref, val, x, y, col=None):
+        """gate left (x-20, y), source top (x+10, y+20), drain bottom (x+10, y-20)"""
+        self.begin("PMOS", x, y)
+        self.line((x - 10, y), (x - 4, y)); self.line((x - 4, y - 10), (x - 4, y + 10), w=2); self.line((x, y - 10), (x, y + 10), w=2)
+        self.line((x, y + 7), (x + 10, y + 7), (x + 10, y + 10)); self.line((x, y - 7), (x + 10, y - 7), (x + 10, y - 10))
+        self.line((x, y), (x + 10, y), (x + 10, y + 7)); self.poly((x + 8, y), (x + 3, y + 3), (x + 3, y - 3))
+        self.pin(x - 10, y, 2, 10, "1", "G", show=0); self.pin(x + 10, y + 10, 1, 10, "2", "S", show=0); self.pin(x + 10, y - 10, 3, 10, "3", "D", show=0)
+        self.end(ref, val, x + 16, y + 2, x + 16, y - 10, col)
+
+    def comparator(self, ref, val, x, y, plus, minus, out, col=None):
+        """+ at (x-40, y+10), - at (x-40, y-10), output at (x+40, y)"""
+        self.begin("LM339", x, y)
+        self.line((x - 20, y + 25), (x - 20, y - 25), (x + 20, y), (x - 20, y + 25))
+        self.text(x - 17, y + 5, "+", NAVY); self.text(x - 17, y - 15, "-", NAVY)
+        self.pin(x - 20, y + 10, 2, 20, plus, show=2); self.pin(x - 20, y - 10, 2, 20, minus, show=2); self.pin(x + 20, y, 0, 20, out, show=2)
+        self.end(ref, val, x - 5, y + 20, x - 5, y - 30, col)
 
     def pot(self, ref, val, x, y, col=None):
         """vertical, pin 1 top, 3 bottom, 2 = wiper on the left"""

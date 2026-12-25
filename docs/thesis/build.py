@@ -16,7 +16,7 @@ EN = dict(RATED_CURRENT="Rated current", RATED_VOLTAGE="Rated voltage", RATED_FR
 
 def params():
     u = re.findall(r'"([^"]*)"', re.search(r"units\[P_COUNT\] = \{(.*?)\};", rd("hmi/core/ui.c"), re.S)[1]); rows = []
-    for i, (n, a, b, d, f, dec) in enumerate(re.findall(r"/\* (\w+)\s*\*/ \{(-?\d+), (-?\d+), (-?\d+), ([^,]+), (\d)\}", rd("common/fsd_params.c"))):
+    for i, (n, a, b, d, f, dec) in enumerate(re.findall(r"/\* (\w+)\s*\*/ \{(-?\d+), (-?\d+), (-?\d+), ([^,]+), (\d)\}", re.sub(r"\bDEF_CT_RATIO\b, ", "1200, ", re.sub(r"\bDEF_FILTER_RC\b, ", "100, ", rd("common/fsd_params.c"))))):
         if n == "NONE": continue
         q = lambda v: ("%.1f" % (int(v) / 10)) if dec == "1" else v
         rows.append((i, STR["S_P_" + n], EN[n], q(a), q(b), q(d) if n != "ACCESS_CODE" else "0000", u[i], "yes" if "REQUIRED" in f else "", "yes" if "PROTECTED" in f else ""))
@@ -61,7 +61,7 @@ def msgs(): return "\n".join(l for l in rd("docs/PROTOCOL.md").splitlines() if l
 
 def inhibits():
     m = {"HW": "one of the two hardware locks is still 0", "COMMISSION": "a required value was never confirmed", "CONFIG": "values contradict each other, or the flash failed", "COMM": "no poll for 500 ms", "MEAS": "no valid or current measured data", "SYNC": "synchronisation invalid",
-         "SEQ": "phase sequence is not A-B-C", "FREQ": "more than 5 % from the rated frequency", "VOLTAGE": "a phase voltage outside the limits", "TEMP": "heatsink switch closed", "INTERLOCK": "external interlock open", "SCR": "no voltage across a thyristor pair for 0.3 s", "THERMAL": "motor model above 70 % of the trip level", "RESTART": "restart delay not over"}
+         "SEQ": "phase sequence is not A-B-C", "FREQ": "more than 5 % from the rated frequency", "VOLTAGE": "a phase voltage outside the limits", "TEMP": "heatsink switch closed", "INTERLOCK": "external interlock open", "SCR": "no voltage across a thyristor pair for 0.3 s", "THERMAL": "motor model above 70 % of the trip level", "RESTART": "restart delay not over", "CONTACTOR": "contactor does not follow DO1 (proposed circuit)", "HW_TRIP": "hardware trip line active (proposed circuit)"}
     s = rd("common/fsd_codes.h"); return tab(("Bit", "Display", "Meaning"), [(re.search(r"#define %s\s+0x(\w+)u" % a, s)[1], STR[b], m[b[4:]]) for a, b in re.findall(r"\{(INH_\w+), (S_I_\w+)\}", rd("hmi/core/ui.c"))])
 
 

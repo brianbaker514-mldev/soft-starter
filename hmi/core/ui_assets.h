@@ -126,6 +126,8 @@ typedef enum {
     S_F_INTERLOCK,
     S_F_UNBALANCE,
     S_F_NO_CURRENT,
+    S_F_CONTACTOR,
+    S_F_HW_TRIP,
     S_I_COMMISSION,
     S_I_CONFIG,
     S_I_HW,
@@ -140,10 +142,12 @@ typedef enum {
     S_I_THERMAL,
     S_I_RESTART,
     S_I_FREQ,
+    S_I_CONTACTOR,
+    S_I_HW_TRIP,
     S_COUNT
 } str_id_t;
 
-#define UI_WIDE_COUNT 183u
+#define UI_WIDE_COUNT 184u
 extern const uint16_t g_wide_code[UI_WIDE_COUNT];      /* sorted, for binary search */
 extern const uint16_t g_wide_glyph[UI_WIDE_COUNT][12]; /* 12 columns */
 extern const uint16_t g_ascii_glyph[95][6];            /* 0x20..0x7E */

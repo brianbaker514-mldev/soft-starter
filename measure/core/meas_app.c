@@ -133,10 +133,11 @@ void meas_tick(meas_app_t *a, const meas_in_t *in, uint32_t now)
      * fresh link, valid settings, ADC working, board checked, no overcurrent, not too hot,
      * and the control board neither in fault nor still starting up. */
     a->out.healthy = (uint8_t)(fresh && a->cfg_ok && in->sensor_ok && in->hw_confirmed && !a->oc_trip &&
-                               !in->overtemp && st != ST_FAULT && st != ST_INIT);
+                               !in->overtemp && in->contactor != CONTACTOR_WELDED && st != ST_FAULT && st != ST_INIT);
     a->out.ramp_done = (uint8_t)(active && st == ST_RUNNING && a->out.healthy);
     /* DO3, fault relay: also set when the communication is lost */
-    a->out.fault = (uint8_t)(!fresh || st == ST_FAULT || a->oc_trip || in->overtemp || !in->sensor_ok);
+    a->out.fault = (uint8_t)(!fresh || st == ST_FAULT || a->oc_trip || in->overtemp || !in->sensor_ok ||
+                             in->contactor != CONTACTOR_OK);
     if (active || in->overtemp) {
         a->fan_on = 1;
         a->fan_ms = now;
@@ -157,6 +158,7 @@ static void fill(const meas_app_t *a, uint32_t now, meas_data_t *m)
     m->age_ms = (uint16_t)(age > 60000u ? 60000u : age);
     if (a->in.overtemp) m->flags |= MF_OVERTEMP;
     if (a->in.interlock_ok) m->flags |= MF_INTERLOCK;
+    if (a->in.contactor != CONTACTOR_OK) m->flags |= MF_CONTACTOR;
     if (!a->in.sensor_ok) m->flags |= MF_SENSOR;
     if (!a->in.hw_confirmed) m->flags |= MF_UNCONFIRMED;
     if (a->oc_trip) m->flags |= MF_OC_TRIP;

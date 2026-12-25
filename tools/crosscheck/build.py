@@ -1,6 +1,7 @@
 """Compile and link all three firmwares for Cortex-M3 with clang (pip install ziglang).
 This proves that the target code compiles, links and fits. It does not replace the
-Keil build and its output is not meant for programming."""
+Keil build and its output is not meant for programming.
+Usage: python tools/crosscheck/build.py [control] [measure] [hmi]   (default: all)"""
 import concurrent.futures as cf
 import pathlib
 import struct
@@ -37,7 +38,7 @@ def build(node):
 
 OUT.mkdir(parents=True, exist_ok=True)
 with cf.ThreadPoolExecutor(3) as ex:
-    res = list(ex.map(build, ["control", "measure", "hmi"]))
+    res = list(ex.map(build, sys.argv[1:] or ["control", "measure", "hmi"]))
 for n, t in res:
     print(f"{n}: {t}")
 sys.exit(not all(t.startswith("OK") for _, t in res))

@@ -18,6 +18,11 @@
  *   485_RX   PA10  pin 69, USART1 RX
  *   I2C_SCL  PB6   pin 92, I2C1 SCL (EEPROM)
  *   I2C_SDA  PB7   pin 93, I2C1 SDA (EEPROM)
+ *
+ * PROPOSED, not used yet (code switched off with //, list in control/target/main.c):
+ *   TRIP_N   PB12  pin 51, output, high = measurement healthy
+ *   AI_NTC   PC4   pin 33, heatsink temperature sensor. The CPU pin of AI_Input was cut off in
+ *                  the photo and could be the same: check the board first.
  * ======================================================================== */
 #ifndef BOARD_MEAS_H
 #define BOARD_MEAS_H
@@ -72,6 +77,12 @@
 #define TEMP_PORT GPIOD /* PD8 Temp_Relay_IN */
 #define TEMP_PIN 8
 #define TEMP_HOT_LEVEL 0
+/* >>> PROPOSED 4: normally CLOSED thermostats in series, LED of U15 turned round, R47 = 680 Ohm.
+ * Too hot, a broken wire and an open plug then all give a high pin.
+ * Remove the // only after the change: with the old circuit it reports "too hot" all the time */
+//#undef TEMP_HOT_LEVEL
+//#define TEMP_HOT_LEVEL 1
+/* <<< PROPOSED 4 */
 
 /* ---- Relay outputs ----
  * Pin numbers on port D (the port is fixed in relay() in main.c).

@@ -57,13 +57,13 @@ def draw(c, recs):
     x0, y0 = W - 370, 20
     c.setLineWidth(.8); c.setStrokeColorRGB(0, 0, 0); c.setFillColorRGB(1, 1, 1); c.rect(x0, y0, 350, 80, 1, 1)
     P = {r["NAME"]: r["TEXT"] for r in recs if r["RECORD"] == "41" and "OWNERINDEX" not in r}
-    txt(x0 + 10, y0 + 50, P["Title"], 4); txt(x0 + 10, y0 + 20, "Redrawn from photographs. Not a manufacturing document.", 1)
+    txt(x0 + 10, y0 + 50, P["Title"], 4); txt(x0 + 10, y0 + 20, P["Revision"] + ". Not a manufacturing document.", 1)
     c.showPage()
 
 
 if __name__ == "__main__":
     d = pathlib.Path(__file__).resolve().parents[1] / "hardware/altium"
     c = canvas.Canvas(str(d.parent / "FSD_schematics.pdf"), invariant=1); c.setTitle("Soft starter schematics, redrawn from photographs")
-    for n in ("Main_CPU", "Driver", "Driver_Circuit", "Input_Output", "Detecting", "Analog_Input", "Display"):
+    for n in ("Main_CPU", "Driver", "Driver_Circuit", "Input_Output", "Detecting", "Analog_Input", "Display", "Proposed_Gate", "Proposed_IO"):
         draw(c, records(d / f"{n}.SchDoc"))
     c.save()
