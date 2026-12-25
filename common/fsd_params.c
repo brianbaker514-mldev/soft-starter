@@ -9,7 +9,8 @@ const param_info_t g_param_info[P_COUNT] = {
     /* RATED_VOLTAGE  */ {200, 480, 380, PF_REQUIRED, 0},
     /* RATED_FREQ     */ {50, 60, 50, PF_REQUIRED, 0},
     /* RATED_POWER    */ {10, 750, 400, 0, 1},
-    /* INITIAL_ANGLE  */ {60, 140, 120, PF_REQUIRED, 0},
+    /* 120 is a SAFETY limit: the gate drive switches off late, see board_ctrl.h */
+    /* INITIAL_ANGLE  */ {60, 120, 120, PF_REQUIRED, 0},
     /* END_ANGLE      */ {5, 50, 10, 0, 0},
     /* RAMP_TIME      */ {10, 600, 100, PF_REQUIRED, 1},
     /* RAMP_PROFILE   */ {0, 1, 0, 0, 0},

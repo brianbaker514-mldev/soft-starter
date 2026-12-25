@@ -75,11 +75,11 @@ IB-: COM_I1.3 COM_I_Small1.3
 IC+: COM_I1.2 COM_I_Small1.2
 IC-: COM_I1.1 COM_I_Small1.1""")
 
-V, G, V12 = [], ["U15.3", "J1.1", "J2.1", "J3.1", "P3.8", "CON_Fan1.2", "U16.4", "R39.2", "C9A.2"], ["P3.6", "RLY4.2"]
+V, G, V12 = [], ["U15.3", "J1.1", "J2.1", "J3.1", "P3.8", "CON_Fan1.2", "U50A.4", "R131.2", "C70.2"], ["P3.6", "RLY4.2"]
 E["Input_Output"] = []
 for i, (u, a, b) in enumerate((("U7", "R20", "R21"), ("U8", "R24", "R25"), ("U10", "R28", "R29"), ("U11", "R32", "R33"), ("U13", "R40", "R41")), 1):
-    E["Input_Output"] += exp(f"P_IN{i}: P3.{i} {a}.1\n-: {a}.2 {u}.1\nDI_{i}: {u}.4 {b}.1 RDI{i}.2\n-: LDI{i}.2 RDI{i}.1")
-    V += [b + ".2", f"LDI{i}.1"]; G += [u + ".2", u + ".3"]
+    E["Input_Output"] += exp(f"P_IN{i}: P3.{i} {a}.1\n-: {a}.2 {u}.1\nDI_{i}: {u}.4 {b}.1 R{i + 34}.2\n-: LED{i}.2 R{i + 34}.1")
+    V += [b + ".2", f"LED{i}.1"]; G += [u + ".2", u + ".3"]
 for n, u, ld, rl, ro, rc, rb, d, q, k in (("DO1", "U6", "LD1", "R18", "R17", "R16", "R19", "D5", "Q1", "RLY1"), ("DO2", "U9", "LD2", "R26", "R23", "R22", "R27", "D6", "Q2", "RLY2"),
                                           ("DO3", "U12", "LD3", "R34", "R31", "R30", "R42", "D7", "Q3", "RLY3"), ("DO_FAN", "U14", "LD4", "R45", "R44", "R43", "R46", "D8", "Q4", "RLY4")):
     E["Input_Output"] += exp(f"{n}: {rl}.2 {u}.2\n-: {ld}.2 {rl}.1\n-: {ro}.2 {u}.1\n-: {rc}.2 {u}.4\n-: {u}.3 {rb}.1 {q}.B\n-: {q}.C {d}.1 {k}.1")
@@ -87,7 +87,7 @@ for n, u, ld, rl, ro, rc, rb, d, q, k in (("DO1", "U6", "LD1", "R18", "R17", "R1
 E["Input_Output"] += exp(f"""VAA(+3.3V): {' '.join(V)} R48.1
 GND: {' '.join(G)}
 +12V: {' '.join(V12)}
-+5V: R47.1 U16.8
++5V: R47.1 U50A.8
 -: R47.2 U15.2
 PI_Heat: U15.1 J1.2 J2.2 J3.2
 Temp_Relay_IN: R48.2 U15.4
@@ -99,10 +99,35 @@ K22: RLY2.2
 K34: RLY3.4
 K32: RLY3.2
 P_FAN: RLY4.4 CON_Fan1.1
-AI+: P3.7 R38.1 R39.1
--: R38.2 C9A.1 U16.3
-AI_Input: U16.1 U16.2""")
+AI+: P3.7 R130.1 R131.1
+-: R130.2 C70.1 U50A.3
+AI_Input: U50A.1 U50A.2""")
 E["Input_Output"] += [("-", {f"P2.{i}"}) for i in range(1, 9)] + [("-", {f"RLY{i}.3"}) for i in (2, 3, 4)]
+
+E["Driver_Circuit"] = []
+five, vbb, gnd = [], [], []
+for p, u, a, b, r, c, d, j in (("A", (16, 17, 18), "U19A.1 U19A.2", "U19B.3 U19B.4", (57, 55, 58, 59, 52, 54, 56, 61, 60, 51, 53), (17, 15, 16), (12, 11, 10), "J4"),
+                               ("B", (22, 23, 24), "U19C.5 U19C.6", "U19D.9 U19D.8", (72, 70, 73, 74, 67, 69, 71, 76, 75, 66, 68), (21, 19, 20), (16, 15, 14), "J5"),
+                               ("C", (27, 28, 29), "U19E.11 U19E.10", "U19F.13 U19F.12", (87, 85, 88, 89, 82, 84, 86, 91, 90, 81, 83), (25, 23, 24), (20, 19, 18), "J6")):
+    (ai, ao), (bi, bo) = a.split(), b.split()
+    E["Driver_Circuit"] += exp(f"""Dri_signal_{p}: R{r[0]}.1
+-: R{r[0]}.2 R{r[1]}.2 {ai}
+-: {ao} R{r[2]}.1 D{d[0]}.1
+-: R{r[2]}.2 D{d[0]}.2 C{c[0]}.2 {bi}
+-: {bo} R{r[3]}.1
+-: R{r[3]}.2 C{c[1]}.2 U{u[2]}.2
+-: U{u[0]}.2 U{u[1]}.1
+-: U{u[1]}.2 U{u[2]}.1
+-: U{u[0]}.4 U{u[1]}.6 R{r[4]}.2 R{r[5]}.1
+-: U{u[1]}.4 U{u[2]}.6 R{r[5]}.2 R{r[6]}.1
+-: U{u[2]}.4 R{r[6]}.2 R{r[7]}.1
+G{p}-: U{u[0]}.6 R{r[4]}.1 D{d[2]}.2 R{r[9]}.1 {j}.2
+K{p}-: D{d[2]}.1 R{r[9]}.2 R{r[10]}.1 {j}.1
+G{p}+: R{r[7]}.2 D{d[1]}.2 R{r[8]}.1 {j}.4
+K{p}+: D{d[1]}.1 R{r[8]}.2 C{c[2]}.2 {j}.3
+-: R{r[10]}.2 C{c[2]}.1""")
+    five += [f"U{u[0]}.1", f"C{c[1]}.1"]; vbb.append(f"R{r[1]}.1"); gnd.append(f"C{c[0]}.1")
+E["Driver_Circuit"] += [("+5V", set(five)), ("VBB(+3.3V)", set(vbb)), ("GND", set(gnd))]
 
 VSS = "49 74 99 27 10 19".split()
 VDD = "50 75 100 28 11 22".split()
@@ -112,8 +137,8 @@ E["Driver"] = exp(f"""VBB(+3.3V): {U('U32', VDD)} U32.21 R109.1 P7.1 VR2.2 VR2.4
 GND: {U('U32', VSS)} U32.94 U32.20 C33.2 C34.2 C35.2 D21.2 P7.2 VR2.1 Cp16.2 Cp17.2 P_LED2.2 {caps(26, 32, 2)}
 +5V: VR2.3
 -: Rp2.2 P_LED2.1
-AX_OSC_IN: U32.12 Y3.1 R107.1 C33.1
-AX_OSC_OUT: U32.13 Y3.2 R107.2 C34.1
+AX_OSC_IN: U32.12 Y2.1 R107.1 C33.1
+AX_OSC_OUT: U32.13 Y2.2 R107.2 C34.1
 AX_NRST: U32.14 R109.2 C35.1
 AX_SWDIO: U32.72 P7.3
 AX_SWCLK: U32.76 P7.4
@@ -129,9 +154,9 @@ Sig_C: U32.26
 Sync_C: U32.29
 LCD_TX: U32.68
 LCD_RX: U32.69
-Ctr_signal_C: U32.41
-Ctr_signal_B: U32.43
-Ctr_signal_A: U32.45""")
+Dri_signal_C: U32.41
+Dri_signal_B: U32.43
+Dri_signal_A: U32.45""")
 E["Display"] = exp(f"""VAA(+3.3V): {U('U1', VDD)} U1.21 R14.1 P1.1 VR1.2 VR1.4 Cp3.1 Cp4.1 Cp5.1 UM1.8 R5.2 R6.2 {caps(2, 5, 1)} {' '.join(f'R{i}.1' for i in range(7, 13))}
 GND: {U('U1', VSS)} U1.94 U1.20 C11.2 C13.2 C14.2 D1.2 P1.2 P2.4 VR1.1 Cp1.2 Cp2.2 Cp3.2 Cp4.2 Cp5.2 UM1.1 UM1.2 UM1.3 UM1.4 UM1.7 {caps(2, 5, 2)} LCD1.1 C1.2 R4.3 C6.2 C7.2 C8.2 C9.2 C10.2 C12.2 {' '.join(f'B{i}.2' for i in range(1, 7))}
 +5V: P2.1 VR1.3 Cp1.1 Cp2.1 LCD1.2 LCD1.19 R1.1 R2.1 R4.1
@@ -163,7 +188,7 @@ BT3: U1.30 R9.2 C6.1 B3.1
 BT4: U1.44 R10.2 C9.1 B4.1
 BT5: U1.40 R11.2 C10.1 B5.1
 BT6: U1.32 R12.2 C12.1 B6.1""") + [(f"LCD_D{i}", {f"U1.{88 - i}", f"LCD1.{7 + i}"}) for i in range(8)]
-E["Main_CPU"] = exp(f"""GND: {U('U1', VSS)} D4.2 CON_LCD1.4 U2.3 U4.3 U5.3 U3.5 C1.2 R8.1 PR3.1 PR2.1 P_Power1.1 Cp1.2 Cp4.2 M1.2 M1.4 Cp2.2 Cp5.2 VR1.1 Cp3.2 Cp6.2 Cp7.2 P_LED1.2 {caps(5, 11, 2)} UM1.1 UM1.2 UM1.3 UM1.4 UM1.7 P1.2
+E["Main_CPU"] = exp(f"""GND: {U('U1', VSS)} D4.2 CON_LCD1.4 U2.3 U4.3 U5.3 U3.5 C1.2 R8.1 PR1.1 PR2.1 P_Power1.1 Cp1.2 Cp4.2 M1.2 M1.4 Cp2.2 Cp5.2 VR1.1 Cp3.2 Cp6.2 Cp7.2 P_LED1.2 {caps(5, 11, 2)} UM1.1 UM1.2 UM1.3 UM1.4 UM1.7 P1.2
 VAA(+3.3V): R4.1 D2.1 D3.1 U4.1 U5.1 L1.2 Cp7.1 Rp1.1 {caps(5, 11, 1)} UM1.8 R1.2 R2.2 P1.1
 +5V: CON_LCD1.1 U2.1 R7.1 R11.1 U3.8 C1.1 R10.2 M1.3 Cp2.1 Cp5.1 VR1.3
 +3.3V: VR1.2 VR1.4 Cp3.1 Cp6.1 L1.1
@@ -183,7 +208,7 @@ VAA(+3.3V): R4.1 D2.1 D3.1 U4.1 U5.1 L1.2 Cp7.1 Rp1.1 {caps(5, 11, 1)} UM1.8 R1.
 -: R12.2 U5.2
 -: U4.4 R7.2 U3.2 U3.3
 -: U5.4 R11.2 U3.4
-MOD-: U3.7 R8.2 PR3.2 C2.1 T1.2
+MOD-: U3.7 R8.2 PR1.2 C2.1 T1.2
 MOD+: U3.6 R10.1 PR2.2 C2.2 T1.1
 I2C_SCL: U1.92 UM1.6 R2.1
 I2C_SDA: U1.93 UM1.5 R1.1
@@ -212,13 +237,15 @@ Temp_Relay_IN: U1.55
 NC: U1.73
 VBAT: U1.6""")
 
-port = {}
+port, owner = {}, {}
 for name, want in E.items():
     recs = records(D / f"{name}.SchDoc")
     got = netlist(recs)
     cpu = {"Main_CPU": "U1", "Driver": "U32", "Display": "U1"}.get(name)
     refs = [r["TEXT"] for r in recs if r["RECORD"] == "34"]
     ok(len(refs) == len(set(refs)), f"{name}: duplicate reference")
+    for r in refs if name != "Display" else ():  # the display is a separate board
+        ok(r not in owner, f"{r} is used on {name} and on {owner.get(r)}"); owner[r] = name
     used = set()
     for n, pins in want:
         ok(not (pins & used), f"{name}: list error {pins & used}")
@@ -238,8 +265,8 @@ for name, want in E.items():
 
 # firmware: "PXn" next to the net name in the headers' check lists
 src = {n: (ROOT / p).read_text() for n, p in (("Driver", "control/target/board_ctrl.h"), ("Main_CPU", "measure/target/board_meas.h"), ("Display", "hmi/target/board_hmi.h"))}
-for net, pin in re.findall(r"^ \*   ((?:Sync|Sig|Ctr|LCD)_\w+)\s+(P[A-E]\d+)", src["Driver"], re.M):
-    ok(port["Driver"][pin] == net.replace("Ctr_", "Ctr_signal_"), f"Driver {pin}: firmware {net}, drawing {port['Driver'][pin]}")
+for net, pin in re.findall(r"^ \*   ((?:Sync|Sig|Dri|LCD)_\w+)\s+(P[A-E]\d+)", src["Driver"], re.M):
+    ok(port["Driver"][pin] == net.replace("Dri_", "Dri_signal_"), f"Driver {pin}: firmware {net}, drawing {port['Driver'][pin]}")
 ch = lambda c: f"PA{c}" if c < 8 else f"PB{c - 8}" if c < 10 else f"PC{c - 10}"
 for k, net in (("IA", "AI_IA"), ("IB", "AI_IB"), ("IC", "AI_IC"), ("UA", "AI_UA"), ("UB", "AI_UB"), ("UC", "AI_UC"), ("UAB", "AI_AB"), ("UBC", "AI_BC")):
     pin = ch(int(re.search(rf"#define ADC_{k} (\d+)", src["Main_CPU"])[1]))
@@ -250,6 +277,8 @@ for k, net in (("DO1", "DO1"), ("DO2", "DO2"), ("DO3", "DO3"), ("FAN", "DO_FAN")
     ok(port["Main_CPU"][pin] == net, f"Main CPU {pin}: firmware {net}, drawing {port['Main_CPU'][pin]}")
 for net, pin in re.findall(r"^ \*   (BT\d)\s+(P[A-E]\d+)", src["Display"], re.M) + [("LCD_EN", "PB5"), ("LCD_RW", "PB6"), ("LCD_RS", "PB7"), ("LCD_CS1", "PC11"), ("LCD_CS2", "PC10"), ("TX", "PA9"), ("RX", "PA10")]:
     ok(port["Display"][pin] == net, f"Display {pin}: firmware {net}, drawing {port['Display'][pin]}")
+names = {r["NAME"] for r in records(D / "Main_CPU.SchDoc") if r["RECORD"] == "2" and "NAME" in r}
+ok("R\\E\\" in names and "RE" not in names, "MAX485 pin 2 must be RE with a bar (active low)")
 for i in range(8):
     ok(port["Display"][f"PD{i}"] == f"LCD_D{7 - i}", f"Display PD{i}")
 

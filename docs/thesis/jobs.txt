@@ -4,7 +4,6 @@ out=scurve prof=1
 out=init60 init=60
 out=init80 init=80
 out=init100 init=100
-out=init140 init=140
 out=ramp2 ramp=2 tend=10
 out=ramp5 ramp=5 tend=10
 out=ramp20 ramp=20 tend=25
@@ -98,3 +97,13 @@ out=old_miss load=0 fault=7 tf=9.5 raw0=9.45 raw1=9.75 tend=13
 out=miss_nl load=0 fault=7 tf=9.5 raw0=9.45 raw1=9.75 tend=13
 out=miss_nl60 load=0 fault=7 tf=6 raw0=5.95 raw1=6.25 tend=13
 out=miss_fan fault=7 tf=9.5 raw0=9.45 raw1=9.75 tend=13
+out=goff120_0 mode=2 alpha=120 goff=0 tend=0.8 raw0=0.7 raw1=0.78 R=0.866025 L=0.00159155
+out=goff120_300 mode=2 alpha=120 goff=300 tend=0.8 raw0=0.7 raw1=0.78 R=0.866025 L=0.00159155
+out=goff120_1000 mode=2 alpha=120 goff=1000 tend=0.8 raw0=0.7 raw1=0.78 R=0.866025 L=0.00159155
+out=goff130_0 mode=2 alpha=130 goff=0 tend=0.8 raw0=0.7 raw1=0.78 R=0.866025 L=0.00159155
+out=goff130_300 mode=2 alpha=130 goff=300 tend=0.8 raw0=0.7 raw1=0.78 R=0.866025 L=0.00159155
+out=goff130_1000 mode=2 alpha=130 goff=1000 tend=0.8 raw0=0.7 raw1=0.78 R=0.866025 L=0.00159155
+out=goff140_0 mode=2 alpha=140 goff=0 tend=0.8 raw0=0.7 raw1=0.78 R=0.866025 L=0.00159155
+out=goff140_300 mode=2 alpha=140 goff=300 tend=0.8 raw0=0.7 raw1=0.78 R=0.866025 L=0.00159155
+out=goff140_1000 mode=2 alpha=140 goff=1000 tend=0.8 raw0=0.7 raw1=0.78 R=0.866025 L=0.00159155
+out=goffm120 init=120 goff=1000 tend=4

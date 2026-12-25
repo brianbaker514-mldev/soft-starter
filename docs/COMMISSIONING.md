@@ -8,9 +8,9 @@ As delivered the firmware refuses every start and generates no firing pulses:
 硬件未确认.
 
 **This lock does not protect against a wrong gate polarity.** The gate pins are driven
-to the "off" level from power-up. If the gate drive is inverting and
-`BOARD_GATE_ACTIVE_HIGH` is still 1, that level turns the SCRs on. Settle step 2 and
-disconnect the gate leads before the first power-up with mains connected.
+to the "off" level (high) from power-up. If the drive circuit on your board differs from
+the sheet, that level could turn the SCRs on. Do step 2 and disconnect the gate leads
+before the first power-up with mains connected.
 
 Qualified personnel only. Steps 1–3 need no mains.
 
@@ -18,8 +18,8 @@ Qualified personnel only. Steps 1–3 need no mains.
    check lists are at the top of the three `board_*.h` files. Measurement board:
    correct the pins in `board_meas.h`. Control and display boards: the pins are in
    `target/main.c`; search for `PIN CHECK`.
-2. Establish gate polarity and drive type from `driver_circuit.SchDoc`. Set
-   `BOARD_GATE_ACTIVE_HIGH`, `BOARD_GATE_CARRIER_HZ` and `BOARD_GATE_DUTY_PCT`.
+2. Check the gate drive: U19 must be a 74HCT04 or 74HC04, and its pins 4, 8 and 12 must be
+   high at rest (`GUIDE.md`, stage 5). The firmware is set to pin low = SCR on.
 3. Build with `BOARD_HW_CONFIRMED` = 1. **Disconnect the gate leads.** With a scope,
    confirm that all three gate lines stay inactive at power-up, in reset and during
    programming.

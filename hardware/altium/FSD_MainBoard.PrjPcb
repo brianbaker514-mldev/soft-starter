@@ -18,20 +18,27 @@ DoLibraryUpdate=1
 DoDatabaseUpdate=1
 
 [Document3]
-DocumentPath=Input_Output.SchDoc
+DocumentPath=Driver_Circuit.SchDoc
 AnnotationEnabled=1
 AnnotateStartValue=1
 DoLibraryUpdate=1
 DoDatabaseUpdate=1
 
 [Document4]
-DocumentPath=Detecting.SchDoc
+DocumentPath=Input_Output.SchDoc
 AnnotationEnabled=1
 AnnotateStartValue=1
 DoLibraryUpdate=1
 DoDatabaseUpdate=1
 
 [Document5]
+DocumentPath=Detecting.SchDoc
+AnnotationEnabled=1
+AnnotateStartValue=1
+DoLibraryUpdate=1
+DoDatabaseUpdate=1
+
+[Document6]
 DocumentPath=Analog_Input.SchDoc
 AnnotationEnabled=1
 AnnotateStartValue=1

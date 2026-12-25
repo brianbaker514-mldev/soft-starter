@@ -96,7 +96,7 @@ $$ U_o = \sqrt{6}\,U_{ph}\sqrt{\frac{1}{\pi}\left(\frac{\pi}{12}+\frac{3\sin 2\a
 
 $$ U_o = \sqrt{6}\,U_{ph}\sqrt{\frac{1}{\pi}\left(\frac{5\pi}{24}-\frac{\alpha}{4}+\frac{\sin 2\alpha}{16}+\frac{\sqrt{3}\cos 2\alpha}{16}\right)} \quad (90^\circ \le \alpha \le 150^\circ) $$ {eq:m3}
 
-These are the standard textbook results [2]. The expressions join without a step at 60° and 90°, give 1 at α = 0 and 0 at α = 150°. Beyond 150° no line voltage is left in the forward direction, so 150° is the end of the control range. The product limits the angle to 140°.
+These are the standard textbook results [2]. The expressions join without a step at 60° and 90°, give 1 at α = 0 and 0 at α = 150°. Beyond 150° no line voltage is left in the forward direction, so 150° is the end of the control range. The product limits the angle to 120° (section 5.7).
 
 - **Mode 1** (α below 60°): two or three thyristors conduct in turn.
 - **Mode 2** (60° to 90°): always two conduct.
@@ -118,7 +118,7 @@ $$ \varphi < \alpha < 150^\circ $$ {eq:range}
 
 A motor at standstill has a large φ (70° for the example motor), and a motor that runs without load has an even larger one (87°). Two consequences follow:
 
-- A start at an angle of 80° is almost a direct start. In the simulation, initial angles of 60° and 80° caused an overcurrent trip after 0.08 s. The setting range of the initial angle is 60° to 140° and the offered value is 120°.
+- A start at an angle of 80° is almost a direct start. In the simulation, initial angles of 60° and 80° caused an overcurrent trip after 0.08 s. The setting range of the initial angle is 60° to 120° and the offered value is 120°.
 - Most of the ramp from 120° down to 10° has no effect: the example motor receives full voltage as soon as α is below about 80°. The effective ramp is shorter than the set ramp time.
 
 ## Harmonics
@@ -298,9 +298,25 @@ Between 30° and φ the theoretical possibility of the half-wave state remains. 
 
 ## Hardware implementation
 
-Timer TIM2 holds one compare register per phase. At each match the interrupt sets the gate mode in timer TIM1 and loads the time of the next event. TIM1 generates a pulse train (10 kHz and 30 % by default) for pulse transformers, or a steady level. One bit, MOE, switches all gate outputs to the inactive level in hardware. It is set at a single place in the program.
+Timer TIM2 holds one compare register per phase. At each match the interrupt sets the gate mode in timer TIM1 and loads the time of the next event. TIM1 gives a steady level; a pulse train for pulse transformers is possible as a setting. One bit, MOE, switches all gate outputs to the inactive level in hardware. It is set at a single place in the program.
 
 A firing time that is less than 20 µs ahead is moved to the next half cycle, so a changed angle can never cause a late pulse.
+
+**Drive circuit.** Two inverters separate the processor from the LEDs of three optotriacs MOC3052, which are connected in series to +5 V. A low pin switches the thyristors on. The optotriacs connect the two gates of a pair through 150 Ω. The current takes the way through the gate of the thyristor that has forward voltage, so one signal serves both directions. After turn-on the voltage collapses and the optotriac turns off by itself; as long as the LED is on, it fires again when voltage returns. This is why a steady level is sufficient. During a reset the pull-up resistors hold the thyristors off.
+
+**Delay when switching off.** Between the inverters a diode charges a capacitor quickly, and 10 kΩ discharges it slowly. The gate therefore turns off late by a time $t_d$. Its value is unknown, because the capacitor has no value on the sheet. The delay extends the window of section 5.3. If two phases are still gated when the line voltage between them reverses at 210°, a thyristor of the opposite direction fires at once. The condition is
+
+$$ \alpha + 65^\circ + \omega t_d < 210^\circ $$ {eq:delay}
+
+Table: Simulated current relative to full voltage, load with φ = 30°, 50 Hz {tab:delay}
+
+| Firing angle | no delay | 0.3 ms | 1 ms |
+|---|---|---|---|
+| 120° | 0.111 | 0.111 | 0.111 |
+| 130° | 0.048 | 0.048 | 0.048 |
+| 140° | 0.010 | 0.010 | **1.000** |
+
+With a resistive load the same jump to full voltage occurred at 140° already with 0.3 ms and at 130° with 1 ms. A soft start would become a direct start. The initial angle was therefore limited to 120°, where the simulation stayed correct with delays up to 1.5 ms at 50 and 60 Hz. The delay must be measured on the device.
 
 # Measurement
 
@@ -352,7 +368,7 @@ If the real time constant is $\tau(1+\varepsilon)$, the reconstruction returns a
 
 $$ \hat{x} = v + \frac{x-v}{1+\varepsilon} $$ {eq:tol}
 
-For a capacitor that is 20 % too small the alternating part is overestimated by 25 %. Electrolytic capacitors have tolerances of this size and change with age and temperature. {tab:meas} shows the effect. The remedy is a change of parts: with about 10 nF instead of 10 µF the time constant is 10 µs, the parameter 滤波常数 is set to 0, and the program works as an ordinary true-RMS meter.
+For a capacitor that is 20 % too small the alternating part is overestimated by 25 %. Electrolytic capacitors have tolerances of this size and change with age and temperature. {tab:meas} shows the effect. The remedy is a change of parts: with about 10 nF instead of 10 µF the time constant is 10 µs, the parameter 滤波常数 is set to 0, and the program works as an ordinary true-RMS meter. The burden of the current channels must then be reduced from 1 kΩ to 470 Ω and the parameter 互感变比 set to 255.3. Without the smoothing the ADC sees the peaks, and with 1 kΩ its range ends at 396 A: the simulated start then trips with E14. With 470 Ω the start completes, with an error of −0.13 % in running and −2.6 % during the ramp.
 
 Table: Simulated error of the current measurement {tab:meas}
 
@@ -468,7 +484,7 @@ Table: Effect of single failures {tab:fmea}
 | Heatsink switch wire broken | **not detected** | board uses normally-open contacts |
 | Power fails while settings are saved | CRC of the record | previous record is used |
 | START key stuck at power-up | key counts as pressed from the beginning | no start |
-| Gate polarity set wrongly | **not detected** | thyristors on without command: check first |
+| Gate drive defective or U19 of a wrong type | **not detected** | thyristors on without command: check first |
 
 # Communication, storage and operation
 
@@ -543,7 +559,7 @@ Table: Tests {tab:tests}
 | `test_proto` | frames, disturbed and shifted data | 202 | 0 |
 | `test_rms` | measuring error with 3 waveforms | 74 | 0 |
 | `test_system` | all three programs, operated by key presses, with injected faults | 86 033 | 0 |
-| `emulate.py` | compiled program on an emulated processor: timer registers | 11 | 0 |
+| `emulate.py` | compiled program on an emulated processor: timer registers | 14 | 0 |
 
 The highest error of the firing angle in `test_firing` is 0.042°. It contains the algorithm but not the reaction time of the interrupts, which adds microseconds.
 
@@ -599,7 +615,6 @@ Table: Influence of the initial angle (ramp 10 s, J = 2 kg·m², limit 450 %) {t
 | 80° | 386 A | – | E06 after 0.08 s |
 | 100° | 295 A | 2.9 s | started |
 | 120° | 298 A | 4.3 s | started |
-| 140° | 311 A | 5.3 s | started |
 
 Above 100° the initial angle has little influence on the peak, because the motor starts to turn only when enough voltage is reached. It mainly adds time without movement.
 
@@ -650,7 +665,7 @@ Table: Points that only the real device can answer {tab:open}
 
 | Point | Reason |
 |---|---|
-| Gate drive: polarity, transformer or optocoupler, pulse current | sheet was not available |
+| Gate drive: type of U19, value of C17, LED current and peak current of the optotriacs | not printed on the sheet |
 | Direction of the LED of the heatsink optocoupler | drawn in a way that would prevent detection |
 | Rating of the MTC300A modules, heatsink and fuses | manufacturer and full type unknown |
 | Capacitors Cp8 to Cp15 | tolerance dominates the measuring error |

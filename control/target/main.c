@@ -57,6 +57,7 @@ static void gates_kill(void)
 }
 
 /* Switches the gate of one phase on or off (0 = A, 1 = B, 2 = C).
+ * On this board pin LOW = SCR on, see board_ctrl.h.
  * PIN CHECK: phase A = PE14 (TIM1_CH4), B = PE12 (TIM1_CH3N), C = PE10 (TIM1_CH2N).
  * Each case must drive the SCR pair of the same phase as sync_edge() below. */
 static void gate_out(int phase, int on)

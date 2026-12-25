@@ -13,14 +13,14 @@
  *   Sig_A    PB10  input      low while voltage is across SCR pair A   tick_1ms
  *   Sig_B    PA1   input      low while voltage is across SCR pair B   tick_1ms
  *   Sig_C    PA3   input      low while voltage is across SCR pair C   tick_1ms
- *   Ctr_A    PE14  output     gate of SCR pair A (TIM1_CH4)            gate_init, gate_out
- *   Ctr_B    PE12  output     gate of SCR pair B (TIM1_CH3N)           gate_init, gate_out
- *   Ctr_C    PE10  output     gate of SCR pair C (TIM1_CH2N)           gate_init, gate_out
+ *   Dri_A    PE14  output     gate of SCR pair A, LOW = on              gate_init, gate_out
+ *   Dri_B    PE12  output     gate of SCR pair B, LOW = on              gate_init, gate_out
+ *   Dri_C    PE10  output     gate of SCR pair C, LOW = on              gate_init, gate_out
  *   LCD_TX   PA9   output     USART1 TX, reply to the display board    main
  *   LCD_RX   PA10  input      USART1 RX, from the display board        main
  *   LED      PB12  output     blinks slowly = running, fast = fault    main
  *
- * DANGER: Sync_x, Sig_x and Ctr_x of one letter must belong to the SAME phase. If two
+ * DANGER: Sync_x, Sig_x and Dri_x of one letter must belong to the SAME phase. If two
  * phases are exchanged, the SCRs fire at a wrong angle (120 degrees off) and the
  * current is uncontrolled.
  * ======================================================================== */
@@ -40,25 +40,29 @@
 #define BOARD_HW_CONFIRMED 0
 #endif
 
-/* ---- Gate drive: take these three from driver_circuit.SchDoc (UNVERIFIED) ---- */
+/* ---- Gate drive, from the "Driving circuit" sheet ----
+ *
+ * CPU pin -> U19 inverter -> 10k / C17 -> U19 inverter -> 100R -> LEDs of three MOC3052 in
+ * series, supplied from +5V. The LEDs light when the last inverter is LOW, and two inverters
+ * keep the level: CPU pin LOW = SCR on, CPU pin HIGH = SCR off. In reset the pin is open and
+ * the 5.1k pull-up keeps the SCRs off. */
 
-/* Level on the MCU pin that turns the SCR ON.
- *   1 = pin high fires,  0 = pin low fires (for example an inverting transistor).
+/* Level on the MCU pin that turns the SCR ON: 0 = pin low fires (this board), 1 = pin high.
  * DANGER: with the wrong value the SCRs receive gate drive while the motor should
- * be OFF, as soon as the outputs are set up at power-up. Check with a scope first. */
-#define BOARD_GATE_ACTIVE_HIGH 1
+ * be OFF, as soon as the outputs are set up at power-up. Before you connect the gate leads,
+ * check that U19 pins 4, 8 and 12 are HIGH at rest (docs/GUIDE.md, stage 5). */
+#define BOARD_GATE_ACTIVE_HIGH 0
 
-/* Pulse train frequency in Hz inside each firing window.
- *   Pulse transformer: needs a pulse train; a steady level saturates the core.
- *                      Use the frequency the transformer is made for.
- *   Optocoupler/direct drive: 0 = steady level for the whole window.
- * Valid: 0, or 1100 and above (16-bit timer clocked at 72 MHz). */
-#define BOARD_GATE_CARRIER_HZ 10000
-
-/* On-time of each pulse in percent. 30 % of 100 us = 30 us per pulse. The pulse must
- * be long enough for the SCR to latch, the pause long enough for the transformer
- * core to reset. Not used when BOARD_GATE_CARRIER_HZ is 0. */
+/* 0 = steady level for the whole firing window: right for the optotriacs of this board.
+ * Only a drive with pulse transformers needs a pulse train; then enter its frequency in Hz
+ * (1100 and above) and the on-time in percent. */
+#define BOARD_GATE_CARRIER_HZ 0
 #define BOARD_GATE_DUTY_PCT 30
+
+/* SAFETY: 10k and C17 (C21, C25) switch the gate off LATE. The value of C17 is not printed on
+ * the sheet. In the simulation a delay of 1 ms at a firing angle of 130 to 140 degrees gave
+ * FULL voltage at once instead of a soft start. Therefore the initial angle is limited to
+ * 120 degrees in common/fsd_params.c. Do not raise that limit before the delay is measured. */
 
 /* ---- Input polarity ---- */
 

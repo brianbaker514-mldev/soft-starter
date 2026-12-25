@@ -18,6 +18,8 @@ def draw(c, recs):
         v = I(r, n); return (v & 255) / 255, (v >> 8 & 255) / 255, (v >> 16) / 255
     def txt(x, y, t, f, o=0, j=0, color=(0, 0, 0)):
         c.saveState(); c.setFillColorRGB(*color); c.translate(x, y); c.rotate(90 * (o % 4)); s, n = fonts[f]; c.setFont(n, s)
+        if "\\" in t:  # Altium notation for an overlined (active low) name: a backslash after each letter
+            t = t.replace("\\", ""); w = c.stringWidth(t, n, s); x0 = -w * j / 2; c.setStrokeColorRGB(*color); c.setLineWidth(.6); c.line(x0, s * .78, x0 + w, s * .78)
         w = c.stringWidth(t, n, s); c.drawString(-w * (j % 3) / 2, 1.5, t); c.restoreState()
     c.setLineWidth(1); c.rect(20, 20, W - 40, H - 40)
     for r in recs:
@@ -62,6 +64,6 @@ def draw(c, recs):
 if __name__ == "__main__":
     d = pathlib.Path(__file__).resolve().parents[1] / "hardware/altium"
     c = canvas.Canvas(str(d.parent / "FSD_schematics.pdf"), invariant=1); c.setTitle("Soft starter schematics, redrawn from photographs")
-    for n in ("Main_CPU", "Driver", "Input_Output", "Detecting", "Analog_Input", "Display"):
+    for n in ("Main_CPU", "Driver", "Driver_Circuit", "Input_Output", "Detecting", "Analog_Input", "Display"):
         draw(c, records(d / f"{n}.SchDoc"))
     c.save()

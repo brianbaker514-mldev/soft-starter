@@ -182,15 +182,15 @@ def driver():
     s = Sheet("Driver - SCR control CPU", "A2", "2")
     title(s, 60, 1520, "Driver (SCR control CPU)")
     nets = {"PA1": "Sig_B", "PA2": "Sync_B", "PA3": "Sig_C", "PA4": "Sync_C", "PA9": "LCD_TX", "PA10": "LCD_RX", "PA13": "AX_SWDIO",
-            "PA14": "AX_SWCLK", "PB10": "Sig_A", "PB11": "Sync_A", "PE10": "Ctr_signal_C", "PE12": "Ctr_signal_B", "PE14": "Ctr_signal_A"}
+            "PA14": "AX_SWCLK", "PB10": "Sig_A", "PB11": "Sync_A", "PE10": "Dri_signal_C", "PE12": "Dri_signal_B", "PE14": "Dri_signal_A"}
     fw = {"PA1": "blocking voltage B, low = present", "PA2": "mains sync B (EXTI2)", "PA3": "blocking voltage C, low = present",
           "PA4": "mains sync C (EXTI4)", "PA9": "bus transmit (USART1_TX)", "PA10": "bus receive (USART1_RX)",
           "PB10": "blocking voltage A, low = present", "PB11": "mains sync A (EXTI11)",
-          "PE10": "gate C (TIM1_CH2N)", "PE12": "gate B (TIM1_CH3N)", "PE14": "gate A (TIM1_CH4)"}
+          "PE10": "gate C (TIM1_CH2N), low = on", "PE12": "gate B (TIM1_CH3N), low = on", "PE14": "gate A (TIM1_CH4), low = on"}
     at = mcu(s, "U32", 760, 1400, nets, fw, ("PB12",))
     pin_led(s, at["PB12"], -1, ("R108", "1K", RED), ("D21", "LED", RED), 260)
     s.text(220, at["PB12"][1] - 5, "status LED", GREEN, just=2)
-    clock_reset(s, at, "AX_", VBB, dict(c1=("C33", "22p", RED), c2=("C34", "22p", RED), xtal=("Y3", "8M", None), rosc=("R107", "1M", RED),
+    clock_reset(s, at, "AX_", VBB, dict(c1=("C33", "22p", RED), c2=("C34", "22p", RED), xtal=("Y2", "8M", None), rosc=("R107", "1M", RED),
                                         rrst=("R109", "4.7K", None), crst=("C35", "0.1u", RED)))
     rail_vdd(s, at, VBB); rail_vss(s, at)
     swd(s, "P7", 120, 1300, [VBB, "GND", "AX_SWDIO", "AX_SWCLK"], RED)
@@ -200,10 +200,9 @@ def driver():
     cap_down(s, "CAPP", "Cp16", "10u", 1640, y, RED); cap_down(s, "CAP", "Cp17", "0.1u", 1710, y, RED)
     power_led(s, 1800, y, ("Rp2", "1K"), ("P_LED2", ""))
     cap_bank(s, 1450, 1080, [f"C{i}" for i in range(26, 33)], VBB)
-    s.note(1450, 900, ["CHECK ON THE REAL BOARD", "1. Ctr_signal_A/B/C go to driver_circuit.SchDoc. That sheet was NOT photographed:",
-                       "    the level that fires the SCR and the drive type are unknown.",
+    s.note(1450, 900, ["CHECK ON THE REAL BOARD", "1. Dri_signal_A/B/C go to the Driver_Circuit sheet: LOW = SCR on.",
                        "2. Only three gate lines, one per SCR pair.",
-                       "3. Sync, Sig and Ctr_signal of one letter must be the same phase.",
+                       "3. Sync, Sig and Dri_signal of one letter must be the same phase.",
                        "4. The small arrows are GND; the print does not show their name.",
                        "5. Reference numbers in red are blurred in the photo."])
     return s
@@ -222,7 +221,7 @@ def main_cpu():
           "PC11": "bus receive (USART3_RX)", "PD0": "main contactor enable, low = on", "PD2": "start complete, low = on",
           "PD4": "fault, low = on", "PD8": "heatsink switch, low = too hot", "PD10": "fan, low = on", "PD15": "external interlock, low = closed",
           "PA0": "supply voltage B", "PA1": "supply voltage A, frequency", "PA2": "motor voltage B-C", "PB0": "motor voltage A-B",
-          "PA8": "held low: receive only", "PA9": "not used", "PA10": "not used", "PA11": "no function", "PA12": "no function", "PB6": "not used", "PB7": "not used",
+          "PA8": "MAX485 direction, held low: receive only", "PA9": "to MAX485; no software function yet", "PA10": "from MAX485; no software function yet", "PA11": "no function", "PA12": "no function", "PB6": "to EEPROM AT24C08; no software function yet", "PB7": "to EEPROM AT24C08; no software function yet",
           "PA13": "label cut off, fixed by the chip", "PA14": "label cut off, fixed by the chip"}
     at = mcu(s, "U1", 420, 1400, nets, fw, ("PE2",), None)
     pin_led(s, at["PE2"], 1, ("R14", "1K", None), ("D4", "LED", None)); s.text(at["PE2"][0] + 262, at["PE2"][1] - 5, "status LED", GREEN)
@@ -247,7 +246,8 @@ def main_cpu():
         s.wire((x, 1200), (x, 1190)); s.two("LED", d, "", x, 1170, "v", RED); s.wire((x, 1150), (x, 1140))
         s.two("RES", r, "1K", x, 1120, "v"); s.wire((x, 1100), (x, 1040)); s.net(x, 1045, t, o=1)
     # RS-485
-    s.box("MAX485", "U3", "MAX485", 1700, 1220, 100, 150, [("1", "RO", 20), ("2", "RE", 60), ("3", "DE", 90), ("4", "DI", 130)],
+    # "R\\E\\" is Altium's notation for RE with a bar: active low. Low on RE and DE together = receive.
+    s.box("MAX485", "U3", "MAX485", 1700, 1220, 100, 150, [("1", "RO", 20), ("2", "R\\E\\", 60), ("3", "DE", 90), ("4", "DI", 130)],
           [("8", "VCC", 20), ("7", "B", 60), ("6", "A", 90), ("5", "GND", 130)])
     P = s.opto("U2", "", 1460, 1250, led="R", ledup=True, eup=True)      # C 485_RX, E GND
     s.wire(P["E"], (1400, 1260), (1400, 1275)); s.gnd(1400, 1275, 1)
@@ -270,7 +270,7 @@ def main_cpu():
     s.wire((1840, 1270), (1860, 1270)); s.two("CAP", "C1", "0.1u", 1880, 1270); s.wire((1900, 1270), (1920, 1270), (1920, 1240))
     s.wire((1920, 1250), (2000, 1250)); s.wire((2000, 1250), (2000, 1270)); s.gnd(2000, 1270, 1)
     s.two("RES", "R8", "360", 1920, 1220, "v"); s.wire((1920, 1200), (1920, 1160))
-    s.two("TVS", "PR3", "", 2000, 1210, "v", RED); s.wire((2000, 1250), (2000, 1230)); s.wire((2000, 1190), (2000, 1160))
+    s.two("TVS", "PR1", "", 2000, 1210, "v"); s.wire((2000, 1250), (2000, 1230)); s.wire((2000, 1190), (2000, 1160))
     s.wire((1820, 1160), (2070, 1160)); s.net(2035, 1160, "MOD-"); s.wire((1820, 1130), (1860, 1130), (1860, 1100), (2070, 1100)); s.net(2035, 1100, "MOD+")
     s.two("CAP", "C2", "300p", 1960, 1130, "v", RED); s.wire((1960, 1160), (1960, 1150)); s.wire((1960, 1110), (1960, 1100))
     s.two("RES", "R10", "360", 1920, 1070, "v"); s.wire((1920, 1100), (1920, 1090)); s.pw(1920, 1050, "+5V", 3)
@@ -304,6 +304,86 @@ def main_cpu():
     return s
 
 
+# ================================================================== Driving circuit
+def moc(s, ref, x, y):
+    """MOC3052: 1 anode, 2 cathode, 6 and 4 triac"""
+    s.begin("MOC3052", x, y); s.rect(x - 30, y - 20, x + 30, y + 20)
+    s.line((x - 30, y + 10), (x - 14, y + 10), (x - 14, y - 10), (x - 30, y - 10))
+    s.poly((x - 20, y + 4), (x - 8, y + 4), (x - 14, y - 4)); s.line((x - 20, y - 4), (x - 8, y - 4), w=2)
+    for d in (0, 5):
+        s.line((x - 5, y - 3 + d), (x + 2, y + 1 + d)); s.line((x - 1, y + 1 + d), (x + 2, y + 1 + d), (x + 1, y - 2 + d))
+    s.line((x + 7, y + 5), (x + 25, y + 5), w=2); s.line((x + 7, y - 5), (x + 25, y - 5), w=2)
+    s.poly((x + 7, y + 5), (x + 15, y + 5), (x + 11, y - 5)); s.poly((x + 17, y - 5), (x + 25, y - 5), (x + 21, y + 5))
+    s.line((x + 16, y + 5), (x + 16, y + 10), (x + 30, y + 10)); s.line((x + 16, y - 5), (x + 16, y - 10), (x + 30, y - 10))
+    P = {"1": s.pin(x - 30, y + 10, 2, 10, "1", "A", show=2), "2": s.pin(x - 30, y - 10, 2, 10, "2", "K", show=2),
+         "6": s.pin(x + 30, y + 10, 0, 10, "6", "MT1", show=2), "4": s.pin(x + 30, y - 10, 0, 10, "4", "MT2", show=2)}
+    s.end(ref, "MOC3052", x - 30, y + 23, x - 30, y - 32)
+    return P
+
+
+def inverter(s, ref, x, y, a, b):
+    s.begin("7404", x, y); s.line((x - 15, y - 12), (x - 15, y + 12), (x + 9, y), (x - 15, y - 12)); s.circle(x + 12, y, 3)
+    s.pin(x - 15, y, 2, 15, a, "A", show=2); s.pin(x + 15, y, 0, 15, b, "Y", show=2)
+    s.end(ref, "7404", x - 15, y + 16, x - 15, y - 26)
+
+
+def driver_circuit():
+    s = Sheet("Driving circuit", "A2", "6")
+    title(s, 60, 1520, "Driving circuit (gate drive)")
+    n = lambda *a: [str(v) for v in a]
+    for i, (p, u, inv, r, c, d, j) in enumerate((
+            ("A", n(16, 17, 18), ("A", "1", "2", "B", "3", "4"), n(57, 55, 58, 59, 52, 54, 56, 61, 60, 51, 53), n(17, 15, 16), n(12, 11, 10), "J4"),
+            ("B", n(22, 23, 24), ("C", "5", "6", "D", "9", "8"), n(72, 70, 73, 74, 67, 69, 71, 76, 75, 66, 68), n(21, 19, 20), n(16, 15, 14), "J5"),
+            ("C", n(27, 28, 29), ("E", "11", "10", "F", "13", "12"), n(87, 85, 88, 89, 82, 84, 86, 91, 90, 81, 83), n(25, 23, 24), n(20, 19, 18), "J6"))):
+        y = 1370 - 440 * i; z = y - 230; b = y - 270; R = ["R" + k for k in r]
+        # logic
+        s.wire((90, z), (180, z)); s.net(92, z, "Dri_signal_" + p); s.text(92, z - 14, "LOW = SCR on", GREEN)
+        s.two("RES", R[0], "220", 200, z); s.wire((220, z), (260, z))
+        s.wire((240, z), (240, z + 30)); s.two("RES", R[1], "5.1k", 240, z + 50, "v"); s.pw(240, z + 70, VBB)
+        inverter(s, "U19" + inv[0], 290, z, inv[1], inv[2]); s.wire((320, z), (350, z)); s.two("RES", R[2], "10k", 370, z); s.wire((390, z), (420, z))
+        s.wire((340, z), (340, z - 40), (350, z - 40)); s.two("DIODE", "D" + d[0], "", 370, z - 40); s.wire((390, z - 40), (400, z - 40), (400, z))
+        s.wire((400, z), (400, z + 30)); s.two("CAP", "C" + c[0], "value ?", 400, z + 50, "v", RED); s.gnd(400, z + 70, 1)
+        inverter(s, "U19" + inv[3], 450, z, inv[4], inv[5]); s.wire((480, z), (490, z)); s.two("RES", R[3], "100", 510, z); s.wire((530, z), (760, z))
+        # three optotriacs: LEDs in series from +5V
+        s.wire((620, y + 10), (760, y + 10)); s.pw(620, y + 10, "+5V", 2)
+        s.wire((680, y + 10), (680, y - 90)); s.two("CAP", "C" + c[1], "222", 680, y - 110, "v"); s.wire((680, y - 130), (680, z))
+        for k in range(3):
+            moc(s, "U" + u[k], 800, y - 110 * k)
+            q = y - 110 * k
+            if k:
+                s.wire((760, q + 100), (740, q + 100), (740, q + 10), (760, q + 10))
+                s.wire((840, q + 10), (900, q + 10)); s.wire((900, q + 60), (900, q))
+            else:
+                s.wire((840, q + 10), (900, q + 10), (900, q))
+            s.two("RES", R[4 + k], "1M", 900, q - 20, "v"); s.wire((900, q - 40), (900, q - 50))
+            s.wire((840, q - 10), (860, q - 10), (860, q - 50), (900, q - 50))
+        # gate and cathode of the SCR whose cathode is Kx+
+        s.wire((900, b), (930, b)); s.two("RES", R[7], "150/2-3W", 950, b); s.wire((970, b), (1030, b)); s.two("RES", R[8], "1k", 1050, b); s.wire((1070, b), (1420, b))
+        s.wire((1000, b), (1000, b + 40), (1030, b + 40)); s.two("DIODE", "D" + d[1], "1N4007", 1050, b + 40, "l"); s.wire((1070, b + 40), (1100, b + 40), (1100, b))
+        s.wire((1000, b + 40), (1000, b + 80), (1440, b + 80), (1440, y - 160), (1480, y - 160)); s.net(1150, b + 80, f"G{p}+")
+        s.wire((1420, b), (1420, y - 140), (1480, y - 140)); s.net(1150, b, f"K{p}+")
+        # gate and cathode of the SCR whose cathode is Kx-
+        s.wire((900, y + 10), (1030, y + 10)); s.two("DIODE", "D" + d[2], "1N4007", 1050, y + 10, "l"); s.wire((1070, y + 10), (1440, y + 10), (1440, y - 100), (1480, y - 100))
+        s.wire((1000, y + 10), (1000, y - 30), (1030, y - 30)); s.two("RES", R[9], "1k/1W", 1050, y - 30); s.wire((1070, y - 30), (1100, y - 30), (1100, y + 10))
+        s.wire((1000, y - 30), (1000, y - 70), (1420, y - 70), (1420, y - 120), (1480, y - 120)); s.net(1150, y - 70, f"G{p}-"); s.net(1150, y + 10, f"K{p}-")
+        # snubber
+        s.wire((1250, y + 10), (1250, y - 90)); s.two("RES", R[10], "100/2W", 1250, y - 110, "v"); s.wire((1250, y - 130), (1250, y - 140))
+        s.two("CAP", "C" + c[2], "104/1.6KV", 1250, y - 160, "v"); s.wire((1250, y - 180), (1250, b))
+        s.header(j, "Header 4", 1500, y - 90, 4, "L")
+    s.note(1600, 1400, ["HOW IT WORKS",
+                        "1. CPU pin LOW: U19 pin 4 (8, 12) goes low, the three LEDs light, the optotriacs", "    connect the two gates. The SCR with forward voltage turns on.",
+                        "2. CPU pin high, or open during reset: LEDs dark, SCRs off (pull-up 5.1k).",
+                        "3. Firmware setting: BOARD_GATE_ACTIVE_HIGH 0, BOARD_GATE_CARRIER_HZ 0."], GREEN)
+    s.note(1600, 1300, ["CHECK ON THE REAL BOARD",
+                        "1. Value of C17, C21, C25: not printed. Together with 10k it delays the switching off.",
+                        "    100 nF gives about 1 ms = 18 degrees. Measure it: guide, stage 5.",
+                        "2. Type of U19: it must be CMOS (74HCT04 or 74HC04). A TTL type (74LS04, 7404) may not be", "    pulled low through 10k: the gates would stay ON. It must also sink about 10 mA.",
+                        "3. Peak current of the MOC3052 through 150 Ohm: compare with the data sheet.",
+                        "4. The supply pins of U19 (7 and 14) are not drawn on the sheet.",
+                        "5. KA, GA, KB, GB, KC, GC and the header pins are at MAINS voltage."])
+    return s
+
+
 # ================================================================== Input / output
 def io():
     s = Sheet("Input-output circuit", "A2", "3")
@@ -312,7 +392,7 @@ def io():
     P = s.opto("U15", "PC817", 240, 1330, ledup=True, col=RED)
     s.wire(P["K"], (140, 1340), (140, 1350)); s.two("RES", "R47", "4.7K", 140, 1370, "v", RED); s.pw(140, 1390, "+5V", col=RED)
     s.wire(P["A"], (80, 1320)); s.net(85, 1320, "PI_Heat")
-    s.wire(P["C"], (320, 1340), (320, 1370)); s.two("RES", "R48", "4.7K", 320, 1390, "v", RED); s.pw(320, 1410, VAA, col=RED)
+    s.wire(P["C"], (320, 1340), (320, 1370)); s.two("RES", "R48", "3K", 320, 1390, "v"); s.pw(320, 1410, VAA, col=RED)
     s.wire((320, 1355), (420, 1355)); s.net(330, 1355, "Temp_Relay_IN")
     s.wire(P["E"], (320, 1320), (320, 1290)); s.gnd(320, 1290)
     s.text(425, 1350, "PD8: low = too hot", GREEN)
@@ -326,9 +406,8 @@ def io():
     s.wire((80, 1155), (280, 1155)); s.wire((80, 1155), (80, 1165)); s.pw(80, 1165, VAA)
     for i in range(5):
         x = 80 + 50 * i
-        s.wire((x, 1155), (x, 1140)); s.two("LED", f"LDI{i + 1}", "", x, 1120, "v", RED); s.two("RES", f"RDI{i + 1}", "1K", x, 1080, "v", RED)
+        s.wire((x, 1155), (x, 1140)); s.two("LED", f"LED{i + 1}", "", x, 1120, "v"); s.two("RES", f"R{i + 35}", "3K", x, 1080, "v")
         s.wire((x, 1060), (x, 1010)); s.net(x, 1015, f"DI_{i + 1}", o=1)
-    s.note(60, 985, ["Names of these five LEDs and resistors are not readable (LDI/RDI are placeholders)."])
     inp = [("U7", "R20", "R21", 0), ("U8", "R24", "R25", 0), ("U10", "R28", "R29", 1), ("U11", "R32", "R33", 1), ("U13", "R40", "R41", 0)]
     for i, (u, r1, r2, bad) in enumerate(inp):
         y, c = 930 - 100 * i, RED if bad else None
@@ -400,13 +479,13 @@ def io():
         s.text(1783, yy - 5, t, NAVY)
     s.pin(1780, 710, 2, 20, "3", show=2); s.pin(1780, 690, 2, 20, "2", show=2); s.pin(1820, 700, 0, 20, "1", show=2)
     s.line((1800, 710), (1800, 713)); s.pin(1800, 713, 1, 17, "8", show=2); s.pin(1800, 687, 3, 17, "4", show=2)
-    s.end("U16", "op amp", 1815, 722, 1815, 666, RED)
+    s.end("U50A", "LM358", 1815, 722, 1815, 666)
     s.pw(1800, 730, "+5V", col=RED); s.gnd(1800, 670)
     s.wire((1840, 700), (1950, 700)); s.net(1890, 700, "AI_Input"); s.wire((1860, 700), (1860, 620), (1740, 620), (1740, 690), (1760, 690))
-    s.two("RES", "R38", "1K", 1660, 710, "h", RED); s.wire((1680, 710), (1760, 710)); s.wire((1640, 710), (1560, 710)); s.net(1562, 710, "AI+")
-    s.two("CAPP", "C9A", "10uF", 1710, 670, "v", RED); s.wire((1710, 710), (1710, 690)); s.wire((1710, 650), (1710, 640), (1610, 640))
-    s.two("RES", "R39", "", 1610, 670, "v", RED); s.wire((1610, 710), (1610, 690)); s.wire((1610, 650), (1610, 630)); s.gnd(1610, 630)
-    s.note(1560, 580, ["Not used by the firmware. Part names, values and supply are blurred.", "Original is drawn right to left; pin numbers of the op amp are symbolic."])
+    s.two("RES", "R130", "1K", 1660, 710, "h"); s.wire((1680, 710), (1760, 710)); s.wire((1640, 710), (1560, 710)); s.net(1562, 710, "AI+")
+    s.two("CAPP", "C70", "100uF", 1710, 670, "v"); s.wire((1710, 710), (1710, 690)); s.wire((1710, 650), (1710, 640), (1610, 640))
+    s.two("RES", "R131", "250", 1610, 670, "v"); s.wire((1610, 710), (1610, 690)); s.wire((1610, 650), (1610, 630)); s.gnd(1610, 630)
+    s.note(1560, 580, ["No software function yet. The supply of U50A is blurred.", "Original is drawn right to left; pin numbers of the op amp are symbolic."])
     return s
 
 
@@ -503,7 +582,8 @@ def analog():
     s.note(60, 560, ["CHECK ON THE REAL BOARD",
                      "1. PT1, PT2, PT3 pin 2 is labelled N2, but the terminals are labelled N. In this file N2 is NOT connected to N.",
                      "    Without that link N2 is an artificial neutral: correct only while the three mains voltages are equal.",
-                     "2. Cp8 to Cp15 (10u) smooth the waveform. Recommended: about 10 nF, then set the filter constant to 0.",
+                     "2. Cp8 to Cp15 (10u) smooth the waveform. Better: 10 nF AND R100, R102, R106 = 470 Ohm,",
+                     "    then filter constant 0 and CT ratio 255.3. Never the capacitors alone: see docs/IMPROVEMENTS.md.",
                      "3. CT1, CT2, CT3: the print does not show how they connect to IA+/IA-, IB+/IB-, IC+/IC-.",
                      "4. P_AC2 pin 1 has no label in the photo.",
                      "5. The CPU pins of the voltage inputs are confirmed, see the Main CPU sheet."])
@@ -566,7 +646,7 @@ def display():
     return s
 
 
-SHEETS = {"Main_CPU": main_cpu, "Driver": driver, "Input_Output": io, "Detecting": detecting, "Analog_Input": analog, "Display": display}
+SHEETS = {"Main_CPU": main_cpu, "Driver": driver, "Driver_Circuit": driver_circuit, "Input_Output": io, "Detecting": detecting, "Analog_Input": analog, "Display": display}
 
 
 def project(path, docs):

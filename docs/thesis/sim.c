@@ -24,6 +24,7 @@ static double vll = 400, hz = 50, init_a = 120, end_a = 10, ramp = 10, prof = 0,
 static double J = 2.0, load = 1.0, quad = 1; /* load torque / rated torque, 1 = square law */
 static double alpha = 90, Rl = 1, Ll = 0, opto = 5, cap = 0, oc = 450, lat = 0;
 static double fault = 0, tf = 1e9, raw0 = 1e9, raw1 = 1e9, done = 110, thbase = 0;
+static double goff = 0; /* delay of the gate drive when switching off, us */
 static const char *out = "sim";
 /* illustrative 4-pole 40 kW machine, star equivalent */
 static double Rs = 0.100, Rr = 0.070, Lls = 0.75e-3, Llr = 0.75e-3, Lm = 25e-3, pp = 2, Tn = 261, Tf = 6;
@@ -37,7 +38,8 @@ static phase_sync_t sy;
 static gate_sched_t gs;
 static ctrl_in_t cin;
 static meas_in_t mi;
-static int running, gate[3];
+static int running, gate[3], cmd[3]; /* cmd = CPU pin, gate = behind the gate drive */
+static long tgate[3] = {-1000000, -1000000, -1000000};
 static uint32_t ms;
 static uint8_t flash[NVM_PAGES * NVM_PAGE_SIZE];
 static int er(uint32_t p) { memset(flash + p * NVM_PAGE_SIZE, 0xFF, NVM_PAGE_SIZE); return 0; }
@@ -124,7 +126,7 @@ int main(int argc, char **argv)
 {
     static const struct { const char *n; double *v; } A[] = {{"mode", &mode}, {"vll", &vll}, {"hz", &hz}, {"init", &init_a}, {"end", &end_a}, {"ramp", &ramp},
         {"prof", &prof}, {"tend", &tend}, {"J", &J}, {"load", &load}, {"quad", &quad}, {"alpha", &alpha}, {"R", &Rl}, {"L", &Ll}, {"opto", &opto}, {"cap", &cap},
-        {"oc", &oc}, {"lat", &lat}, {"fault", &fault}, {"tf", &tf}, {"raw0", &raw0}, {"raw1", &raw1}, {"done", &done}, {"thermal", &thbase}};
+        {"oc", &oc}, {"lat", &lat}, {"fault", &fault}, {"tf", &tf}, {"raw0", &raw0}, {"raw1", &raw1}, {"done", &done}, {"thermal", &thbase}, {"goff", &goff}};
     int i, k, lvl[3] = {0, 0, 0}, begun = 0, started = 0, acc = 0, sub = 0, stopped = 0;
     long n, nend, t0 = -1;
     double vrc[CH_COUNT] = {0}, av[CH_COUNT] = {0}, sq[3] = {0}, sv = 0, st = 0, tp = 0, ipk = 0, blk[3] = {0};
@@ -172,8 +174,9 @@ int main(int argc, char **argv)
             int l = a > opto && a < 180 - opto && k != open_phase;
             if (l != lvl[k]) { lvl[k] = l; ps_edge(&sy, k, l, us, ms); if (!sy.valid) running = 0; }
         }
-        if (mode != 1 && running) for (k = 0; k < 3; k++) if (us == gs.next[k]) gate[k] = gs_event(&gs, &sy, k, us);
-        if (mode != 1 && !running) gate[0] = gate[1] = gate[2] = 0;
+        if (mode != 1 && running) for (k = 0; k < 3; k++) if (us == gs.next[k]) cmd[k] = gs_event(&gs, &sy, k, us);
+        if (mode != 1 && !running) cmd[0] = cmd[1] = cmd[2] = 0;
+        if (mode != 1) for (k = 0; k < 3; k++) { if (cmd[k]) tgate[k] = n; gate[k] = cmd[k] || n - tgate[k] < (long)goff; }
         if (fault == 7 && stopped && t - tstop < 0.01) gate[0] = 0; /* one missed firing in phase A */
         plant(t);
         for (k = 0; k < 3; k++) blk[k] += fabs(vscr[k]) > 60;

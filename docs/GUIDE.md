@@ -50,8 +50,9 @@ Use the continuity test of the multimeter, from the CPU pin number to the part.
 
 | ✓ | Check | Where |
 |---|---|---|
-| ☐ | `Sync`, `Sig` and `Ctr_signal` of A, B, C reach the right CPU pin and the same phase | Driver, Detecting |
-| ☐ | Gate drive circuit: does a **high** or a **low** CPU pin switch the SCR on? Pulse transformer or optocoupler? | not photographed |
+| ☐ | `Sync`, `Sig` and `Dri_signal` of A, B, C reach the right CPU pin and the same phase | Driver, Detecting |
+| ☐ | **U19: which type is printed on the chip?** It must be 74HCT04 or 74HC04. With 74LS04 or 7404 the gates may stay on all the time | Driving circuit |
+| ☐ | Value of C17, C21, C25 (not printed on the sheet). It delays the switching off | Driving circuit |
 | ☐ | `DI_2`, `DI_3`: PC6 and PC8 (pins 63 and 65)? They have no function yet | Main CPU |
 | ☐ | All three crystals are 8 MHz | all CPU sheets |
 | ☐ | Display cable crosses pins 2 and 3 (pin 1 to 1, 2 to 3, 3 to 2, 4 to 4) | Main CPU, Display |
@@ -66,15 +67,9 @@ Write the result on a print of the PDF. Do not go on with an open question about
 
 1. Correct the pins. Main CPU: `measure\target\board_meas.h`. Driver and display:
    `target\main.c`, search for `PIN CHECK`.
-2. Set the gate drive in `control\target\board_ctrl.h`:
-
-   | Your gate drive | Setting |
-   |---|---|
-   | high pin fires | `BOARD_GATE_ACTIVE_HIGH 1` |
-   | low pin fires | `BOARD_GATE_ACTIVE_HIGH 0` |
-   | pulse transformer | `BOARD_GATE_CARRIER_HZ` = frequency the transformer is made for |
-   | optocoupler or direct | `BOARD_GATE_CARRIER_HZ 0` |
-
+2. The gate drive in `control\target\board_ctrl.h` is already set for the Driving circuit sheet: **pin LOW = SCR
+   on** (`BOARD_GATE_ACTIVE_HIGH 0`), steady level (`BOARD_GATE_CARRIER_HZ 0`). Do not change it, unless
+   stage 5 shows something else.
 3. Leave `BOARD_HW_CONFIRMED` at **0** in both headers for now.
 4. **Pull off all gate leads.** Supply 12 V, current limit about 0.5 A. Measure +5 V and +3.3 V on
    both boards.
@@ -112,16 +107,20 @@ If a button has the wrong function for its place, change its pin in `key_raw()` 
 `hmi/target/main.c`. All screens with their buttons: `docs/display_screens.html`.
 
 **Test 6 is important.** In the photo the optocoupler LED looks reversed. If nothing happens, the
-device can never detect an overheated heatsink. Correct the circuit before stage 7.
+device can never detect an overheated heatsink. Correct the circuit before stage 7 (`IMPROVEMENTS.md`, section 3.5).
 
 ## Stage 5 – Gate signals at rest (12 V only, gate leads off)
 
-1. Scope on PE14, PE12, PE10, then on the gate output of the drive circuit.
-2. Switch the 12 V on and off ten times. Press reset. Program the CPU again.
+The optotriacs give no voltage by themselves, so measure on the low-voltage side, against GND:
 
-**Pass:** the gate output is never active, not even for a short time at power-up.
-If there is a short pulse at power-up, add a resistor that holds the drive off while the CPU pin is
-floating (pull-down if high fires, pull-up if low fires).
+| # | Do | Must happen |
+|---|---|---|
+| 1 | PE14, PE12, PE10 (`Dri_signal_A`, `B`, `C`) | **high**, about 3.3 V = SCR off |
+| 2 | U19 pins 4, 8 and 12 | **high**, near 5 V = optocoupler LEDs dark |
+| 3 | Voltage across R59, R74, R89 | 0 V = no LED current |
+| 4 | Scope on U19 pins 4, 8, 12: switch the 12 V on and off ten times, press reset, program the CPU again | never low, not even for a short time at power-up |
+
+**Pass:** all four. If one of the three U19 pins is low at rest, that SCR pair would be on: do not connect the gate leads.
 
 Now, and only now, set `BOARD_HW_CONFIRMED` to **1** in **both** `board_ctrl.h` and
 `board_meas.h`. Build and program **both** CPUs. 硬件未确认 disappears.
@@ -160,6 +159,8 @@ confirmed, even if the offered value is right. The offered values are **not** re
 | 4 | Scope: Sync_A, Sync_B, Sync_C | about 10 ms high each, 120° (6.7 ms) apart, order A, B, C |
 | 5 | Menu 6: set 管压检测 to **关**. Wait until 重启等待 has run down | state 就绪 |
 | 6 | Press START, scope on Sync_A and gate A | first pulse at 120° (6.7 ms after the zero crossing), moving earlier during the ramp, two groups per period |
+| 6a | Scope on PE14 and U19 pin 4 during the ramp | PE14 goes **low** for the firing window. U19 pin 4 follows down at once and comes up again later. **This delay must be below 0.5 ms**, also on pins 8 and 12 |
+| 6b | Voltage across R59, R74, R89 while firing | about 0.5 to 1.2 V (5 to 12 mA of LED current) |
 | 7 | Same for B and C | same picture, shifted by 120° each |
 | 8 | Wait for the end of the ramp | trips with **E18** 未检测到电流 about 1 s later. This is correct: there is no motor |
 | 9 | Start again, press STOP | pulses end at once |
@@ -268,9 +269,9 @@ switch the mains off. Do not try the keys.**
 
 | What you see | Likely cause | Do |
 |---|---|---|
-| Gate output active at rest, all the time | wrong polarity | change `BOARD_GATE_ACTIVE_HIGH` in `board_ctrl.h`, program `fsd_control`, repeat the stage. **Do not connect the gate leads** |
-| Short pulse at power-up or reset | the CPU pin floats until the program starts | resistor that holds the drive off, see stage 5 |
-| CPU pins correct, gate output always active | fault in the drive circuit | repair it first. A `#define` cannot correct this |
+| PE14, PE12, PE10 low at rest | old program, or wrong polarity setting | `BOARD_GATE_ACTIVE_HIGH` must be 0. Program the present `fsd_control`. **Do not connect the gate leads** |
+| CPU pins high, but U19 pins 4, 8, 12 low | U19 is a TTL type (74LS04, 7404), so 10 kΩ cannot pull its input low | fit a 74HCT04 |
+| Short low pulse at power-up | +5 V is there before +3.3 V, so the pull-ups (R55, R70, R85) come too late | compare +5 V and +3.3 V on the scope. Do not connect the gate leads before this is solved |
 | The three gate outputs behave differently | wiring or a defective channel | compare the channels part by part |
 
 ### Stage 6 (mains sensing and firing pulses)
@@ -284,8 +285,10 @@ switch the mains off. Do not try the keys.**
 | One Sync signal is missing | its fuse, N, or the 120 kΩ resistor | compare the three channels on the Detecting sheet |
 | Sync is high in the negative half wave | inverted circuit | `BOARD_SYNC_ACTIVE_HIGH` in `board_ctrl.h` |
 | 就绪 never appears | see the last line of the main screen | table "The motor does not start" below |
-| Pulses at the CPU pin, none at the gate output | drive circuit without supply, or unsuitable pulse shape | check its supply. Pulse transformer: `BOARD_GATE_CARRIER_HZ` to the transformer's frequency. Optocoupler: 0 |
-| Pulses with the right shape on the wrong phase | `Ctr_signal` or `Sync` exchanged | PE14 = A, PE12 = B, PE10 = C. Correct the wiring. Do not go on to stage 7 |
+| Pulses at the CPU pin, none at U19 pin 4 | +5 V missing at U19, or U19 defective | check U19 pins 14 (+5 V) and 7 (GND) |
+| U19 pin 4 goes low, but less than 0.5 V across R59 | too little LED current: three LEDs in series leave only about 1.5 V for R59 | measure +5 V. Then compare the current with the data sheet of the MOC3052 |
+| U19 pin 4 comes up more than 0.5 ms late | C17, C21, C25 too large | fit 10 nF. Never raise the 120° limit of 初始角度 with a long delay: the start would jump to full voltage |
+| Pulses with the right shape on the wrong phase | `Dri_signal` or `Sync` exchanged | PE14 = A, PE12 = B, PE10 = C. Correct the wiring. Do not go on to stage 7 |
 
 ### Stage 7 (resistive load)
 
@@ -391,12 +394,22 @@ Read the code, find the cause, **then** reset with 确认. 条件不满足 means
 | Motor hums at START, does not turn | 初始角度 too large, a phase missing | reduce the angle in steps of 5 |
 | Motor jerks at START | 初始角度 too small | increase it, or use the S curve |
 | Motor vibrates, uneven phases | sync and gate of different phases exchanged, one SCR not firing | mains off, back to stage 6b tests 6 and 7 |
-| Current reads 10 to 14 % wrong and changes with the angle | the 10 µF capacitors Cp8 to Cp15 differ from their value | replace them with about 10 nF and set 滤波常数 to 0 |
+| Current reads 10 to 14 % wrong and changes with the angle | the 10 µF capacitors Cp8 to Cp15 differ from their value | fit 10 nF **and** change R100, R102, R106 to 470 Ω, then 滤波常数 0 and 互感变比 255.3. Never the capacitors alone: the start would trip with E14 |
 | 可控硅或电机 although all is connected | too little current in the Sig optocouplers | raise R62, R77, R92 to about 10 kΩ. Do not simply switch 管压检测 off |
 | The fault cannot be reset, contactor open | sensing wires are behind the contactor | see stage 7 step 3. To continue, switch the 12 V off and on |
 | A CPU restarts by itself | interference, supply | menu 10, 复位原因: `WDG` = program hung, `POWER` = supply dropped |
 
+## After successful tests
+
+The device still has weak points that no test shows. `IMPROVEMENTS.md` lists them, with the parts, values and pins to change.
+
 ## Questions
+
+**Why is 初始角度 limited to 120°?** The gate drive switches off late (10 kΩ with C17). In the simulation a delay of
+1 ms at 130° to 140° gave full voltage at once. 120° stayed correct with delays up to 1.5 ms.
+
+**Are the EEPROM (I2C) and the RS-485 chip used?** Both are connected to the CPU, but the program does not use them
+yet. The settings are stored in the flash memory of the control CPU.
 
 **Can I just change the gate polarity later if it is wrong?** The change takes one line, but it must be
 tested **before** the gate leads are connected. With the wrong value "off" means "on": the motor can start

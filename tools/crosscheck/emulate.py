@@ -6,7 +6,7 @@ import struct
 import sys
 
 from elftools.elf.elffile import ELFFile
-from unicorn import UC_ARCH_ARM, UC_HOOK_MEM_READ, UC_MODE_MCLASS, UC_MODE_THUMB, Uc, UcError
+from unicorn import UC_ARCH_ARM, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MODE_MCLASS, UC_MODE_THUMB, Uc, UcError
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP
 
 ELF = pathlib.Path(__file__).resolve().parents[2] / "build/target/control.elf"
@@ -41,6 +41,8 @@ def on_read(uc, access, addr, size, value, data):
 
 
 mu.hook_add(UC_HOOK_MEM_READ, on_read, begin=0x40000000, end=0xE00FFFFF)
+bsrr = []
+mu.hook_add(UC_HOOK_MEM_WRITE, lambda uc, acc, addr, size, v, d: bsrr.append(v), begin=GPIOE + 0x10, end=GPIOE + 0x13)
 fails = []
 
 
@@ -55,8 +57,8 @@ def gate_levels():
     if not rd(TIM1 + 0x44) & 0x8000:
         return (0, 0, 0)
     c1, c2, ccer = rd(TIM1 + 0x18), rd(TIM1 + 0x1C), rd(TIM1 + 0x20)
-    return (int((c2 >> 12 & 7) == 6 and ccer >> 12 & 1), int((c2 >> 4 & 7) == 6 and ccer >> 10 & 1),
-            int((c1 >> 12 & 7) == 6 and ccer >> 6 & 1))
+    on = lambda m: m & 7 in (5, 6)  # steady level or pulse train
+    return (int(on(c2 >> 12) and ccer >> 12 & 1), int(on(c2 >> 4) and ccer >> 10 & 1), int(on(c1 >> 12) and ccer >> 6 & 1))
 
 
 # boot: run into the main loop
@@ -71,6 +73,10 @@ check(rd(TIM1 + 0x44) & 0x8000 == 0, "master gate enable off after boot")
 check(rd(TIM1 + 0x44) & 0x400 != 0, "gate pins driven to idle level while disabled (OSSI)")
 crh = rd(GPIOE + 4)
 check(all(crh >> 4 * (p - 8) & 15 == 0xB for p in (10, 12, 14)), "PE10, PE12, PE14 are timer outputs")
+# This board: pin LOW = SCR on. Everything at rest must be HIGH.
+check(sorted(bsrr) == [1 << 10, 1 << 12, 1 << 14], "gate pins only ever set HIGH before the timer takes over")
+check(rd(TIM1 + 0x20) & 0x2880 == 0x2880, "gate outputs inverted: active = low")
+check(rd(TIM1 + 4) & 0x6800 == 0x6800, "idle level of the gate outputs is high (SCR off)")
 check(rd(0x40010004) & 0xC0 == 0xC0, "TIM1 full remap selected")
 check(rd(TIM2 + 0x28) == 71 and rd(TIM2 + 0xC) & 0x1E == 0x1E, "TIM2 1 MHz with compare interrupts")
 # hardware clears UIF/PR; emulated registers are plain memory

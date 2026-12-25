@@ -14,6 +14,9 @@
  * At GS_FULL_X10 and below the gates stay on continuously. The voltage is practically full
  * there, and with continuous gating a disturbed motor current returned to symmetry in
  * every simulated case (docs/FSD_Technical_Thesis.pdf, section 5.5).
+ * The gate drive may switch off late (RC element on the board). alpha + window + delay must stay
+ * below 210 degrees, where the line voltage reverses while two phases are gated. The menu limits
+ * the initial angle to 120 degrees for this reason.
  * With GS_ALPHA_MAX the window closes long before the opposite SCR's own window. */
 #ifndef GATE_SCHED_H
 #define GATE_SCHED_H

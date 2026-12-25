@@ -160,7 +160,7 @@ def start():
         ax[0].plot(d["t"][w], d["ia"][w], c=c, label=l); ax[1].plot(d["t"][w], d["tepk"][w], c=c); ax[2].plot(d["t"][w], d["speed"][w], c=c)
     for q, l in zip(ax, ("current RMS in A", "peak torque in N·m", "speed (p.u.)")): q.set_ylabel(l)
     ax[0].axhline(73.8 * 4.5, c=K, lw=.8, ls=":"); ax[0].text(12.4, 345, "trip limit 450 %", fontsize=7.5, ha="right"); ax[0].legend(fontsize=7.5, ncol=3, loc="lower center", bbox_to_anchor=(.5, 1)); ax[-1].set_xlabel("time in s"); f.tight_layout(h_pad=.4); save("start")
-    for n in ("dol", "soft", "scurve", "init100", "init140", "light"):
+    for n in ("dol", "soft", "scurve", "init100", "light"):
         d = load(n); i = int(np.argmax(d["ia"][2:])) + 2; print("START", n, "Imax %.0f at t=%.2f alpha=%.0f speed=%.2f Tpk=%.0f ssI=%.1f" % (d["ia"][i], d["t"][i], d["alpha"][i], d["speed"][i], d["tepk"].max(), d["ia"][-5:].mean()))
     d = load("soft_raw")[:2500]; f, ax = plt.subplots(2, 1, figsize=(W, 2.7), sharex=True); t = (d["t"] - d["t"][0]) * 1e3
     for k, c in zip(("ia", "ib", "ic"), (B, O, G)): ax[0].plot(t, d[k], c=c, label="$i_%s$" % k[1].upper())
